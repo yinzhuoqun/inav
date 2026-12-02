@@ -153,6 +153,51 @@
             </div>
 
             <el-form label-position="top" class="settings-form" :disabled="!weatherEnabled">
+              <div class="weather-locator">
+                <div class="locator-head">
+                  <span class="block-label">快速选择地区</span>
+                  <span class="locator-tip">搜索城市名称，或让浏览器自动定位</span>
+                </div>
+                <div class="locator-row">
+                  <el-input
+                    v-model="cityQuery"
+                    placeholder="搜索城市，例如：杭州、上海、Tokyo"
+                    clearable
+                    @keyup.enter="searchCity"
+                  >
+                    <template #prefix><i class="fa-solid fa-magnifying-glass" /></template>
+                  </el-input>
+                  <el-button type="primary" plain round :loading="searchingCity" @click="searchCity">
+                    搜索
+                  </el-button>
+                  <el-button round :loading="locating" @click="useCurrentLocation">
+                    <i class="fa-solid fa-location-crosshairs" /> 自动定位
+                  </el-button>
+                </div>
+
+                <div v-if="cityResults.length" class="city-results">
+                  <button
+                    v-for="item in cityResults"
+                    :key="item.id || `${item.latitude},${item.longitude}`"
+                    type="button"
+                    class="city-result"
+                    @click="applyCity(item)"
+                  >
+                    <span class="city-name">{{ item.name }}</span>
+                    <span class="city-region">
+                      {{ [item.admin1, item.country].filter(Boolean).join(' · ') || '—' }}
+                    </span>
+                    <span class="city-coords">
+                      {{ Number(item.latitude).toFixed(2) }}, {{ Number(item.longitude).toFixed(2) }}
+                    </span>
+                  </button>
+                </div>
+
+                <p class="locator-hint">
+                  自动定位需要浏览器授权；通过内网 HTTP 地址访问时可能不可用，此时请直接用城市搜索。
+                </p>
+              </div>
+
               <div class="form-grid three">
                 <el-form-item label="城市名称">
                   <el-input v-model="form.weather_city" maxlength="20" placeholder="上海" />
@@ -167,8 +212,8 @@
               <div class="weather-note">
                 <i class="fa-solid fa-circle-info" />
                 <div>
-                  <strong>如何找到经纬度？</strong>
-                  <p>打开 OpenStreetMap 或任意地图服务，右键点击城市位置即可复制经纬度。默认上海为 31.2304, 121.4737。</p>
+                  <strong>坐标已经自动填好了？</strong>
+                  <p>选择城市或定位后，城市名称与经纬度会自动填入上面的表单，点击「保存设置」即可生效；也可以手动微调坐标。</p>
                 </div>
               </div>
             </el-form>
@@ -226,6 +271,10 @@ const activeTab = ref('site')
 const searchEngines = ref({})
 const headerStyles = ref(['midnight', 'ocean', 'forest', 'sunset', 'plum'])
 const original = ref({})
+const cityQuery = ref('')
+const cityResults = ref([])
+const searchingCity = ref(false)
+const locating = ref(false)
 
 const form = reactive({
   site_name: 'iNav',
@@ -287,12 +336,112 @@ async function load() {
     searchEngines.value = data.search_engines || {}
     headerStyles.value = data.header_styles || headerStyles.value
     assignValues(data.values || {})
+    cityQuery.value = form.weather_city || ''
     original.value = { ...form }
   } catch (err) {
     ElMessage.error(errorMessage(err, '加载设置失败'))
   } finally {
     loading.value = false
   }
+}
+
+function fetchWithTimeout(url, timeout = 8000) {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeout)
+  return fetch(url, { signal: controller.signal }).finally(() => window.clearTimeout(timer))
+}
+
+async function searchCity() {
+  const query = cityQuery.value.trim()
+  if (!query) {
+    ElMessage.warning('请输入城市名称')
+    return
+  }
+  searchingCity.value = true
+  try {
+    const response = await fetchWithTimeout(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=zh&format=json`
+    )
+    if (!response.ok) throw new Error('geocoding failed')
+    const data = await response.json()
+    cityResults.value = (data.results || []).filter(
+      (item) => item.latitude != null && item.longitude != null
+    )
+    if (!cityResults.value.length) {
+      ElMessage.warning('没有找到这个城市，试试城市英文名或更短的关键词')
+    }
+  } catch {
+    ElMessage.error('城市搜索失败，请检查网络，或手动填写经纬度')
+  } finally {
+    searchingCity.value = false
+  }
+}
+
+function applyCity(item) {
+  form.weather_city = item.name
+  form.weather_lat = Number(item.latitude).toFixed(4)
+  form.weather_lon = Number(item.longitude).toFixed(4)
+  cityQuery.value = item.name
+  cityResults.value = []
+  ElMessage.success(`已填入 ${item.name}，点击「保存设置」生效`)
+}
+
+async function reverseGeocode(latitude, longitude) {
+  const response = await fetchWithTimeout(
+    `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=zh`
+  )
+  if (!response.ok) throw new Error('reverse geocode failed')
+  const data = await response.json()
+  return data.city || data.locality || data.principalSubdivision || ''
+}
+
+function useCurrentLocation() {
+  if (locating.value) return
+  if (!window.isSecureContext) {
+    ElMessage.warning('浏览器定位需要 HTTPS 或 localhost 环境；内网 HTTP 地址请使用城市搜索')
+    return
+  }
+  if (!navigator.geolocation) {
+    ElMessage.warning('当前浏览器不支持定位，请使用城市搜索')
+    return
+  }
+  locating.value = true
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        const latitude = position.coords.latitude
+        const longitude = position.coords.longitude
+        let city = ''
+        try {
+          city = await reverseGeocode(latitude, longitude)
+        } catch {
+          city = ''
+        }
+        form.weather_city = city || '当前位置'
+        form.weather_lat = latitude.toFixed(4)
+        form.weather_lon = longitude.toFixed(4)
+        cityQuery.value = form.weather_city
+        cityResults.value = []
+        ElMessage.success(
+          city
+            ? `已定位到 ${city}，点击「保存设置」生效`
+            : '已获取坐标，城市名解析失败，可手动填写'
+        )
+      } finally {
+        locating.value = false
+      }
+    },
+    (error) => {
+      locating.value = false
+      const messages = {
+        1: '定位权限被拒绝，请允许浏览器获取位置',
+        2: '无法获取当前位置，请使用城市搜索',
+        3: '定位超时，请重试或使用城市搜索',
+      }
+      ElMessage.warning(messages[error.code] || '定位失败，请使用城市搜索')
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+  )
 }
 
 function validate() {
@@ -533,6 +682,92 @@ onMounted(load)
   border: 1px solid #eef2f7;
   margin-bottom: 18px;
 }
+.weather-locator {
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+}
+.locator-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.locator-head .block-label {
+  margin-bottom: 0;
+}
+.locator-tip {
+  font-size: 10px;
+  color: #a3aebd;
+}
+.locator-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.locator-row :deep(.el-input) {
+  flex: 1;
+}
+.locator-row .el-button {
+  margin-left: 0;
+  white-space: nowrap;
+}
+.city-results {
+  margin-top: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid #e6ebf2;
+  border-radius: 10px;
+  background: #fff;
+}
+.city-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-top: 1px solid #f1f5f9;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.city-result:first-child {
+  border-top: 0;
+}
+.city-result:hover {
+  background: #f0f9ff;
+}
+.city-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+}
+.city-region {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.city-coords {
+  font-size: 9.5px;
+  color: #b0bccb;
+  font-variant-numeric: tabular-nums;
+}
+.locator-hint {
+  margin: 8px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #a3aebd;
+}
 .weather-note {
   display: flex;
   gap: 10px;
@@ -699,6 +934,15 @@ onMounted(load)
   .form-grid,
   .form-grid.three {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .locator-row {
+    flex-wrap: wrap;
+  }
+  .locator-row :deep(.el-input) {
+    flex: 1 1 100%;
+  }
+  .locator-row .el-button {
+    flex: 1;
   }
   .settings-aside {
     grid-template-columns: minmax(0, 1fr);
