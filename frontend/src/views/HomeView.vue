@@ -1,0 +1,793 @@
+<template>
+  <div id="top" class="home">
+    <div class="bg-ornament ornament-a" />
+    <div class="bg-ornament ornament-b" />
+
+    <div v-if="loading" class="boot-screen">
+      <span class="boot-logo"><i class="fa-solid fa-bookmark" /></span>
+      <p>正在打开你的书签…</p>
+      <span class="boot-bar"><i /></span>
+    </div>
+
+    <div v-else-if="error" class="boot-screen error-screen">
+      <span class="boot-logo error"><i class="fa-solid fa-plug-circle-xmark" /></span>
+      <h2>无法连接到 iNav 服务</h2>
+      <p>{{ error }}</p>
+      <el-button type="primary" round @click="load">重新加载</el-button>
+    </div>
+
+    <template v-else>
+      <SidebarNav
+        :class="{ open: mobileOpen }"
+        :categories="categories"
+        :settings="settings"
+        :stats="stats"
+        :authenticated="siteData.authenticated"
+        :user="siteData.user"
+        :active-id="activeId"
+        @select="selectCategory"
+        @login="goAdminLogin"
+        @admin="goAdmin"
+        @close="mobileOpen = false"
+      />
+      <div v-if="mobileOpen" class="sidebar-mask" @click="mobileOpen = false" />
+
+      <div class="home-main">
+        <header class="mobile-bar">
+          <button class="mobile-menu" type="button" aria-label="打开菜单" @click="mobileOpen = true">
+            <i class="fa-solid fa-bars-staggered" />
+          </button>
+          <a class="mobile-brand" href="/">
+            <span class="mobile-mark"><i class="fa-solid fa-bookmark" /></span>
+            {{ settings.logo_text || settings.site_name || 'iNav' }}
+          </a>
+          <button class="mobile-user" type="button" :aria-label="isAdmin ? '管理后台' : '登录'" @click="isAdmin ? goAdmin() : goAdminLogin()">
+            <i :class="isAdmin ? 'fa-solid fa-sliders' : 'fa-regular fa-user'" />
+          </button>
+        </header>
+
+        <div class="topbar">
+          <SearchPanel
+            ref="searchPanelRef"
+            v-model="query"
+            class="search-area"
+            :engine-name="engineName"
+            :engine-key="engineKey"
+            :header-style="headerStyle"
+            :home-title="settings.home_title"
+            @search="runSearch"
+          />
+          <div class="side-area">
+            <ClockCard />
+            <WeatherCard
+              :enabled="settings.weather_enabled"
+              :city="settings.weather_city"
+              :lat="settings.weather_lat"
+              :lon="settings.weather_lon"
+              :stats="stats"
+            />
+          </div>
+        </div>
+
+        <div v-if="settings.announcement" class="announcement">
+          <i class="fa-solid fa-bullhorn" />
+          <span>{{ settings.announcement }}</span>
+        </div>
+
+        <div v-if="query.trim()" class="search-summary">
+          <span>
+            <i class="fa-solid fa-magnifying-glass" />
+            找到 <strong>{{ resultCount }}</strong> 个与「{{ query.trim() }}」相关的书签
+          </span>
+          <button type="button" @click="clearSearch">
+            清空筛选 <i class="fa-solid fa-xmark" />
+          </button>
+        </div>
+
+        <main class="content">
+          <CategorySection
+            v-for="category in displayCategories"
+            :key="category.id"
+            :category="category"
+            @open="openLink"
+            @back-top="backTop"
+          />
+
+          <div v-if="!displayCategories.length" class="empty-state">
+            <span class="empty-icon">
+              <i :class="query.trim() ? 'fa-solid fa-magnifying-glass' : 'fa-regular fa-folder-open'" />
+            </span>
+            <h2 v-if="query.trim()">没有找到匹配的书签</h2>
+            <h2 v-else>还没有添加任何书签</h2>
+            <p v-if="query.trim()">换个关键词试试，或者让 {{ engineName }} 帮你找找看。</p>
+            <p v-else>登录管理后台，创建分类并添加你的第一个书签。</p>
+            <div class="empty-actions">
+              <el-button v-if="query.trim()" type="primary" round @click="runSearch">
+                使用 {{ engineName }} 搜索
+              </el-button>
+              <el-button v-else type="primary" round @click="goAdminLogin">进入管理后台</el-button>
+            </div>
+          </div>
+        </main>
+
+        <footer class="footer">
+          <div class="footer-main">
+            <span class="footer-brand">
+              <i class="fa-solid fa-bookmark" />
+              {{ settings.site_name || 'iNav' }}
+            </span>
+            <span>{{ settings.footer_text || 'Powered by iNav · FastAPI + Vue' }}</span>
+            <span v-if="settings.show_stats === 'true'" class="footer-stat">
+              {{ stats.links ?? 0 }} 个书签 · {{ stats.categories ?? 0 }} 个分类
+            </span>
+          </div>
+          <div class="footer-sub">
+            <span>© {{ year }} {{ settings.site_name || 'iNav' }}</span>
+            <a v-if="settings.icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+              {{ settings.icp }}
+            </a>
+            <a class="footer-login" href="/admin/login">管理登录</a>
+          </div>
+        </footer>
+      </div>
+
+      <button
+        v-if="showBackTop"
+        class="back-top"
+        type="button"
+        aria-label="回到顶部"
+        @click="backTop"
+      >
+        <i class="fa-solid fa-arrow-up" />
+      </button>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import SidebarNav from '@/components/SidebarNav.vue'
+import SearchPanel from '@/components/SearchPanel.vue'
+import ClockCard from '@/components/ClockCard.vue'
+import WeatherCard from '@/components/WeatherCard.vue'
+import CategorySection from '@/components/CategorySection.vue'
+import { publicApi, errorMessage } from '@/api'
+
+const router = useRouter()
+const loading = ref(true)
+const error = ref('')
+const siteData = ref({
+  settings: {},
+  categories: [],
+  stats: {},
+  user: null,
+  authenticated: false,
+  search_engines: {},
+  current_search_engine: 'baidu',
+})
+const query = ref('')
+const mobileOpen = ref(false)
+const activeId = ref(null)
+const showBackTop = ref(false)
+const searchPanelRef = ref(null)
+const year = new Date().getFullYear()
+
+let scrollTicking = false
+
+const settings = computed(() => siteData.value.settings || {})
+const stats = computed(() => siteData.value.stats || {})
+const categories = computed(() => siteData.value.categories || [])
+const engineKey = computed(() => siteData.value.current_search_engine || 'baidu')
+const engineName = computed(
+  () => siteData.value.search_engines?.[engineKey.value]?.name || '百度'
+)
+const headerStyle = computed(() => settings.value.header_style || 'midnight')
+const isAdmin = computed(() => siteData.value.user?.role === 'admin')
+
+function filterLinks(links, keyword) {
+  return (links || []).filter((link) =>
+    [link.title, link.url, link.description]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(keyword)
+  )
+}
+
+function filterCategory(category, keyword, forceInclude = false) {
+  const categoryText = `${category.name} ${category.description || ''}`.toLowerCase()
+  const categoryMatch = forceInclude || categoryText.includes(keyword)
+  const links = categoryMatch ? category.links || [] : filterLinks(category.links, keyword)
+  const children = (category.children || [])
+    .map((child) => filterCategory(child, keyword, categoryMatch))
+    .filter(Boolean)
+  if (!categoryMatch && !links.length && !children.length) return null
+  const childCount = children.reduce((sum, child) => sum + (child.link_count || 0), 0)
+  return {
+    ...category,
+    links,
+    children,
+    link_count: links.length + childCount,
+    _categoryMatch: categoryMatch,
+  }
+}
+
+const displayCategories = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  if (!keyword) return categories.value
+  return categories.value
+    .map((category) => filterCategory(category, keyword))
+    .filter(Boolean)
+})
+
+function countLinks(category) {
+  return (
+    (category.links?.length || 0) +
+    (category.children || []).reduce((sum, child) => sum + countLinks(child), 0)
+  )
+}
+
+const resultCount = computed(() =>
+  displayCategories.value.reduce((sum, category) => sum + countLinks(category), 0)
+)
+
+function applyTheme() {
+  const accent = settings.value.theme_color || '#1E9FFF'
+  document.documentElement.style.setProperty('--accent', accent)
+  const name = settings.value.site_name || 'iNav'
+  const subtitle = settings.value.site_subtitle || '书签管理'
+  document.title = `${name} - ${subtitle}`
+  const meta = document.querySelector('meta[name="description"]')
+  if (meta && settings.value.site_description) meta.setAttribute('content', settings.value.site_description)
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const { data } = await publicApi.site()
+    siteData.value = data
+    applyTheme()
+    if (!activeId.value && data.categories?.length) {
+      activeId.value = data.categories[0].id
+    }
+    await nextTick()
+    updateActiveSection()
+    trackVisit()
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+function trackVisit() {
+  try {
+    if (sessionStorage.getItem('inav_visit_sent')) return
+    sessionStorage.setItem('inav_visit_sent', '1')
+    publicApi
+      .visit('/')
+      .then(() => {
+        if (siteData.value.stats) {
+          siteData.value.stats.visits_today = (siteData.value.stats.visits_today || 0) + 1
+        }
+      })
+      .catch(() => {})
+  } catch {
+    /* sessionStorage unavailable */
+  }
+}
+
+function trackClick(link) {
+  publicApi.trackClick(link.id).catch(() => {})
+}
+
+function openLink(link) {
+  trackClick(link)
+}
+
+function runSearch() {
+  const keyword = query.value.trim()
+  if (!keyword) {
+    searchPanelRef.value?.focus()
+    return
+  }
+  const engine = siteData.value.search_engines?.[engineKey.value]
+  const template = engine?.url || 'https://www.baidu.com/s?wd={q}'
+  const url = template.replace('{q}', encodeURIComponent(keyword))
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+function clearSearch() {
+  query.value = ''
+}
+
+function selectCategory(id) {
+  mobileOpen.value = false
+  if (query.value) query.value = ''
+  activeId.value = id
+  nextTick(() => {
+    const element = document.getElementById(`category-${id}`)
+    element?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+
+function goAdmin() {
+  router.push('/admin')
+}
+
+function goAdminLogin() {
+  router.push('/admin/login')
+}
+
+function backTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function updateActiveSection() {
+  const sections = Array.from(document.querySelectorAll('[id^="category-"]'))
+  if (!sections.length) return
+  let current = sections[0]
+  for (const section of sections) {
+    const top = section.getBoundingClientRect().top
+    if (top <= 150) current = section
+    else break
+  }
+  const id = Number(current.id.replace('category-', ''))
+  if (!Number.isNaN(id)) activeId.value = id
+}
+
+function onScroll() {
+  showBackTop.value = window.scrollY > 480
+  if (scrollTicking) return
+  scrollTicking = true
+  window.requestAnimationFrame(() => {
+    updateActiveSection()
+    scrollTicking = false
+  })
+}
+
+function onKeydown(event) {
+  const tag = event.target?.tagName?.toLowerCase()
+  const editing = tag === 'input' || tag === 'textarea' || event.target?.isContentEditable
+  if (event.key === '/' && !editing) {
+    event.preventDefault()
+    searchPanelRef.value?.focus()
+  }
+  if (event.key === 'Escape') {
+    if (mobileOpen.value) mobileOpen.value = false
+    else if (query.value) query.value = ''
+  }
+}
+
+watch(mobileOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
+watch(displayCategories, (categories) => {
+  if (!query.value.trim() || !categories.length) return
+  const ids = new Set()
+  const collect = (category) => {
+    ids.add(category.id)
+    ;(category.children || []).forEach(collect)
+  }
+  categories.forEach(collect)
+  if (!ids.has(activeId.value)) activeId.value = categories[0].id
+})
+
+onMounted(() => {
+  load()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+})
+</script>
+
+<style scoped>
+.home {
+  position: relative;
+  min-height: 100vh;
+  background: #eef2f7;
+  overflow-x: hidden;
+}
+.home::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(900px 480px at 12% -8%, rgba(56, 189, 248, 0.13), transparent 60%),
+    radial-gradient(760px 420px at 96% 4%, rgba(99, 102, 241, 0.1), transparent 62%),
+    linear-gradient(180deg, #f2f6fb 0%, #eef2f7 42%, #edf1f7 100%);
+  pointer-events: none;
+}
+.bg-ornament {
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(2px);
+}
+.ornament-a {
+  width: 420px;
+  height: 420px;
+  right: -160px;
+  top: 34%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.07), transparent 68%);
+}
+.ornament-b {
+  width: 520px;
+  height: 520px;
+  left: 160px;
+  bottom: -300px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.06), transparent 70%);
+}
+.home-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-left: 258px;
+  padding: 24px 28px 28px;
+  max-width: 1720px;
+}
+.topbar {
+  display: flex;
+  align-items: stretch;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+.search-area {
+  flex: 1 1 auto;
+}
+.side-area {
+  display: flex;
+  gap: 15px;
+  flex: none;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 240px;
+  flex: 1 0 auto;
+}
+.announcement {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12.5px;
+}
+.announcement i {
+  color: #f59e0b;
+}
+.search-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 9px 15px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e6ebf2;
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+.search-summary strong {
+  color: var(--accent);
+}
+.search-summary button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64px 20px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px dashed #dbe4ef;
+  border-radius: 20px;
+  text-align: center;
+}
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+.empty-state h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.empty-state p {
+  margin: 7px 0 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+.empty-actions {
+  margin-top: 18px;
+}
+.footer {
+  margin-top: 30px;
+  padding: 22px 4px 8px;
+  border-top: 1px solid rgba(203, 213, 225, 0.5);
+  color: #94a3b8;
+  font-size: 11.5px;
+}
+.footer-main,
+.footer-sub {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.footer-main {
+  justify-content: space-between;
+  padding-bottom: 7px;
+}
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.footer-brand i {
+  color: var(--accent);
+}
+.footer-stat {
+  color: #b0bccb;
+}
+.footer-sub {
+  justify-content: flex-start;
+  color: #b0bccb;
+}
+.footer-sub a:hover {
+  color: var(--accent);
+}
+.footer-login {
+  margin-left: auto;
+  color: #b0bccb;
+}
+.back-top {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 30;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #64748b;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.2s ease;
+}
+.back-top:hover {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.boot-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #64748b;
+  position: relative;
+  z-index: 2;
+}
+.boot-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #38bdf8, var(--accent));
+  color: #fff;
+  font-size: 24px;
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--accent) 30%, transparent);
+  animation: float 2.4s ease-in-out infinite;
+}
+.boot-logo.error {
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+}
+.boot-screen p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+}
+.boot-bar {
+  width: 130px;
+  height: 3px;
+  border-radius: 99px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.boot-bar i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  animation: loading 1.1s ease-in-out infinite;
+}
+.error-screen h2 {
+  margin: 6px 0 0;
+  font-size: 18px;
+  color: #334155;
+}
+.error-screen p {
+  color: #94a3b8;
+  margin: 0 0 14px;
+}
+.mobile-bar {
+  display: none;
+}
+.sidebar-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgba(15, 23, 42, 0.35);
+  backdrop-filter: blur(2px);
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes loading {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(330%);
+  }
+}
+@media (max-width: 1320px) {
+  .side-area :deep(.clock-card),
+  .side-area :deep(.weather-card) {
+    width: 200px;
+  }
+}
+@media (max-width: 1180px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .search-area {
+    flex: 1 1 100%;
+  }
+  .side-area {
+    flex: 1 1 100%;
+  }
+  .side-area :deep(.clock-card),
+  .side-area :deep(.weather-card) {
+    width: auto;
+    flex: 1;
+    min-height: 168px;
+  }
+}
+@media (max-width: 960px) {
+  .home-main {
+    margin-left: 0;
+    padding: 14px 18px 24px;
+  }
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 54px;
+    margin-bottom: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    background: rgba(242, 246, 251, 0.86);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  }
+  .mobile-menu,
+  .mobile-user {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    background: #fff;
+    color: #475467;
+    cursor: pointer;
+  }
+  .mobile-brand {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: #0f172a;
+  }
+  .mobile-mark {
+    width: 27px;
+    height: 27px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #38bdf8, var(--accent));
+    color: #fff;
+    font-size: 12px;
+  }
+  .side-area :deep(.clock-card),
+  .side-area :deep(.weather-card) {
+    min-height: 160px;
+  }
+}
+@media (max-width: 640px) {
+  .home-main {
+    padding: 12px 14px 22px;
+  }
+  .side-area {
+    flex-direction: row;
+    gap: 10px;
+  }
+  .side-area :deep(.clock-card),
+  .side-area :deep(.weather-card) {
+    width: auto;
+    min-width: 0;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .footer-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .footer-login {
+    margin-left: 0;
+  }
+  .back-top {
+    right: 16px;
+    bottom: 16px;
+  }
+  .search-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+@media (max-width: 360px) {
+  .side-area {
+    flex-direction: column;
+  }
+}
+</style>

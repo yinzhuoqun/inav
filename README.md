@@ -1,0 +1,385 @@
+# iNav · 书签导航
+
+一个参考 [OneNav](https://www.onenav.top/) 使用体验重新实现的**自托管书签（导航）管理系统**。前端 Vue 3，后端 FastAPI，数据通过 SQLAlchemy 持久化，默认 SQLite，改一行配置即可切换到 MySQL 8.0。
+
+首页保留了参考站点的布局：左侧分类栏、顶部搜索 / 时钟 / 天气卡片、按分类分组的书签卡片、私密分类与移动端适配；后台提供概览、分类、链接、用户、导入导出与站点设置。
+
+![iNav 首页](docs/screenshots/home.png)
+
+![iNav 后台概览](docs/screenshots/dashboard.png)
+
+| 移动端首页 | 移动端链接管理 |
+| --- | --- |
+| ![移动端首页](docs/screenshots/mobile-home.png) | ![移动端链接管理](docs/screenshots/mobile-links.png) |
+
+---
+
+## 功能一览
+
+### 前台
+- 两级分类侧边栏，支持图标、权重排序与子分类展开
+- 站内实时搜索（标题 / 网址 / 描述），回车调用百度 / 必应 / Google 等搜索引擎
+- 实时时钟、农历、星期与 Open-Meteo 天气卡片（无 Key，失败自动降级为站点数据）
+- 书签卡片：自动获取 favicon、悬停动效、置顶标记、私密标记
+- 私密分类 / 私密链接仅登录管理员可见
+- 点击统计、访问统计、今日数据
+- 完整移动端适配（抽屉菜单、响应式卡片）
+- 站点名称、副标题、主题色、头部风格、公告、页脚、备案号均可在后台修改
+
+### 后台
+- 管理员登录（JWT + HttpOnly Cookie，PBKDF2 密码哈希）
+- 概览：书签 / 分类 / 点击 / 今日访问、7 天趋势图、分类分布、热门书签、最近添加
+- 分类管理：增删改查、父级分类、Font Awesome 图标选择、权重、私密
+- 链接管理：搜索筛选、分页、批量删除 / 移动 / 私密 / 置顶、URL 智能识别标题描述图标
+- 用户管理：新增、编辑、禁用、重置密码、角色；保护最后一个管理员
+- 导入导出：Chrome / Edge 书签 HTML、iNav JSON、**OneNav JSON / HTML 迁移**；自动去重
+- 站点设置：站点信息、搜索引擎、主题色、头部风格、天气坐标、统计开关
+- 个人中心：资料修改、修改密码
+
+### 工程
+- 配置驱动数据库：`config.yaml` 切换 `sqlite` / `mysql`
+- 环境变量覆盖（Docker / systemd 部署友好）
+- 首次启动自动建表、创建管理员、导入演示数据
+- FastAPI 自动 API 文档：`/docs`
+- 前端构建产物由 FastAPI 直接托管，单端口部署
+- 响应式管理表格：按视口自动收起次要列，手机端保留核心信息与行内操作
+- 站点主题色会同步应用在前台、登录页与后台控件
+- 附带 37 项端到端 API 冒烟测试
+
+---
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 后端 | Python 3.10+、FastAPI、SQLAlchemy 2、Uvicorn、PyJWT、PyMySQL |
+| 前端 | Vue 3、Vite、Vue Router、Pinia、Element Plus、ECharts、Font Awesome 6 |
+| 数据库 | SQLite 3（默认）/ MySQL 8.0 |
+| 部署 | 单进程 Uvicorn，前端静态文件由后端托管 |
+
+---
+
+## 快速开始
+
+### 1. 安装后端依赖
+
+```bash
+python -m venv .venv
+
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+> 如果 PowerShell 禁止执行激活脚本，可先执行
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`，或直接使用 `.venv\Scripts\python.exe`。
+
+### 2. 准备配置文件
+
+仓库不会提交真实配置（`config.yaml` 已加入 `.gitignore`）。首次部署时复制示例配置，并按需修改管理员密码、JWT 密钥和数据库连接：
+
+```bash
+# Windows PowerShell
+Copy-Item config.yaml.example config.yaml
+
+# macOS / Linux
+cp config.yaml.example config.yaml
+```
+
+> `config.yaml.example` 中的管理员密码是示例值，首次启动前请修改。
+
+### 3. 构建前端
+
+```bash
+cd frontend
+npm install          # 或 pnpm install
+npm run build
+cd ..
+```
+
+构建产物输出到 `frontend/dist`，FastAPI 会自动托管。
+
+### 4. 启动
+
+```bash
+python run.py
+```
+
+打开 <http://127.0.0.1:8000>，后台地址 <http://127.0.0.1:8000/admin/login>。
+
+**默认管理员**
+
+| 用户名 | 密码 |
+| --- | --- |
+| `admin` | `iNav20261202@sz` |
+
+> 首次登录后请立即在「个人中心 → 修改密码」中更换默认密码，并修改
+> `config.yaml` 中的 `security.secret_key`。
+
+### 5. 开发模式（前后端分离）
+
+```bash
+# 终端 1：后端（8000）
+uvicorn backend.app.main:app --reload --port 8000
+
+# 终端 2：前端（5173，已配置 /api 代理到 8000）
+cd frontend
+npm run dev
+```
+
+前端开发地址：<http://127.0.0.1:5173>。
+
+---
+
+## 配置说明（config.yaml）
+
+```yaml
+app:
+  name: iNav
+  host: 0.0.0.0          # 监听地址
+  port: 8000             # 监听端口
+  debug: false           # true 时开启 SQL 日志与热重载
+  cors_origins:          # 仅开发时前端跨域需要
+    - http://localhost:5173
+
+database:
+  type: sqlite           # sqlite | mysql
+  sqlite:
+    path: data/inav.db
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    user: inav
+    password: "change-me"
+    database: inav
+    charset: utf8mb4
+    pool_size: 10
+    max_overflow: 20
+
+security:
+  secret_key: "inav-please-change-this-secret-key-2026"
+  access_token_expire_minutes: 720
+
+admin:
+  username: admin
+  password: "iNav20261202@sz"
+  nickname: 管理员
+  email: ""
+
+seed_demo: true          # 数据库为空时导入 data/seed/demo_data.json
+```
+
+- 表结构在启动时由 SQLAlchemy 自动创建（`create_all`），无需手动执行 SQL。
+- 管理员只在**数据库中不存在同名账号**时创建；修改配置不会覆盖已有密码。
+- 想从空白站点开始：在首次启动前把 `seed_demo` 设为 `false`，并删除已有数据库文件。
+
+### 环境变量覆盖
+
+适合 Docker / systemd / CI，不需要改配置文件：
+
+| 环境变量 | 作用 |
+| --- | --- |
+| `INAV_CONFIG` | 指定配置文件路径 |
+| `INAV_DB_TYPE` | `sqlite` / `mysql` |
+| `INAV_DB_HOST` / `INAV_DB_PORT` / `INAV_DB_USER` / `INAV_DB_PASSWORD` / `INAV_DB_NAME` / `INAV_DB_CHARSET` | MySQL 连接信息 |
+| `INAV_SECRET_KEY` | JWT 密钥 |
+| `INAV_ADMIN_USERNAME` / `INAV_ADMIN_PASSWORD` / `INAV_ADMIN_NICKNAME` | 首次建库时的管理员账号 |
+
+---
+
+## 切换到 MySQL 8.0
+
+1. 安装依赖（已包含在 `requirements.txt`）：
+
+   ```bash
+   pip install pymysql
+   ```
+
+2. 创建账号（可选；iNav 会在启动时尝试自动创建数据库）：
+
+   ```sql
+   CREATE DATABASE IF NOT EXISTS inav
+     DEFAULT CHARACTER SET utf8mb4
+     COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'inav'@'%' IDENTIFIED BY '你的强密码';
+   GRANT ALL PRIVILEGES ON inav.* TO 'inav'@'%';
+   FLUSH PRIVILEGES;
+   ```
+
+3. 修改 `config.yaml`：
+
+   ```yaml
+   database:
+     type: mysql
+     mysql:
+       host: 127.0.0.1
+       port: 3306
+       user: inav
+       password: "你的强密码"
+       database: inav
+       charset: utf8mb4
+   ```
+
+4. 重启服务：
+
+   ```bash
+   python run.py
+   ```
+
+首次连接 MySQL 会自动建表；若数据库为空且 `seed_demo: true`，会写入演示分类与书签。已有 SQLite 数据不会自动迁移，请先在后台「导入与导出」导出 JSON，再切库后导入。
+
+> **注意**：自动创建数据库需要账号具备 `CREATE` 权限。如果使用云数据库或权限受限，请先手动建库，再把 `database` 指向它。
+>
+> MySQL 8 默认使用 `caching_sha2_password`，PyMySQL 1.1+ 已支持；若使用极老的客户端库请升级。
+
+---
+
+## 数据备份与迁移
+
+后台「导入与导出」：
+
+- **导出 JSON**：iNav 完整数据（分类、链接、权重、隐私设置、点击量），适合备份与换库。
+- **导出 HTML**：标准 Netscape Bookmark 格式，可直接导入 Chrome / Edge / Firefox。
+- **导入 HTML**：浏览器书签管理器 → 导出书签 → 上传；文件夹会转成分类。
+- **导入 JSON**：支持 iNav 导出格式以及 OneNav 的 `categories` / `links` 结构。
+- **去重规则**：按 URL 忽略末尾斜杠比较；已存在的链接跳过，不覆盖现有数据。
+
+OneNav 迁移建议：OneNav 后台「数据备份」导出 JSON → 在 iNav「导入与导出」上传即可（会保留分类、私密属性与点击量）。
+
+---
+
+## API
+
+- Swagger UI：<http://127.0.0.1:8000/docs>
+- OpenAPI JSON：<http://127.0.0.1:8000/openapi.json>
+- 健康检查：`GET /api/health`
+
+主要路由前缀：
+
+| 前缀 | 说明 |
+| --- | --- |
+| `/api/auth` | 登录、当前用户、改密、资料 |
+| `/api/public` | 前台数据、访问记录、点击统计 |
+| `/api/admin/categories` | 分类管理 |
+| `/api/admin/links` | 链接管理与元数据识别 |
+| `/api/admin/users` | 用户管理 |
+| `/api/admin/settings` | 站点设置 |
+| `/api/admin/stats` | 概览统计 |
+| `/api/admin/export` / `/api/admin/import` | 导入导出 |
+
+---
+
+## 目录结构
+
+```text
+iNav/
+├── config.yaml               # 全部运行配置
+├── requirements.txt
+├── run.py                    # 生产启动入口
+├── backend/
+│   └── app/
+│       ├── main.py           # FastAPI 应用与 SPA 托管
+│       ├── config.py         # YAML + 环境变量配置
+│       ├── database.py       # 引擎、会话、SQLite/MySQL 适配
+│       ├── models.py         # User / Category / Link / Setting / 日志
+│       ├── schemas.py        # Pydantic 校验模型
+│       ├── security.py       # PBKDF2 密码哈希 + JWT
+│       ├── deps.py           # 登录 / 管理员依赖
+│       ├── seed.py           # 初始化管理员、设置与演示数据
+│       └── routers/          # 各业务路由
+├── data/
+│   ├── seed/demo_data.json   # 演示书签
+│   └── inav.db               # SQLite 数据库（运行时生成）
+├── frontend/
+│   ├── src/
+│   │   ├── views/            # 首页、登录、后台页面
+│   │   ├── components/       # 搜索、时钟、天气、卡片、侧边栏
+│   │   ├── api/              # axios 封装
+│   │   ├── stores/           # Pinia 登录状态
+│   │   └── styles/           # 设计变量与全局样式
+│   └── dist/                 # 构建产物（由后端托管）
+├── scripts/
+│   └── smoke_test.py         # 端到端 API 冒烟测试
+└── docs/screenshots/
+```
+
+---
+
+## 测试
+
+服务启动后执行：
+
+```bash
+python scripts/smoke_test.py
+```
+
+如果管理员密码与默认示例不同，可用环境变量覆盖：
+
+```bash
+INAV_SMOKE_PASSWORD="你的管理员密码" python scripts/smoke_test.py
+```
+
+覆盖登录、权限、私密可见性、分类/链接/用户 CRUD、批量操作、点击统计、JSON/HTML 导出、浏览器书签导入、OneNav JSON 迁移、去重、设置生效等 37 项检查。测试会自动清理自己创建的测试数据。
+
+前端页面已经过高分屏与移动端（390px）实际浏览器验证，截图见 `docs/screenshots/`。
+
+---
+
+## 安全建议
+
+1. **修改默认密码**：`admin / iNav20261202@sz` 仅用于首次登录。
+2. **修改 JWT 密钥**：`security.secret_key` 不要使用示例值。
+3. **启用 HTTPS**：建议使用 Caddy / Nginx 反向代理并配置证书。
+4. **限制后台暴露**：如无公网需求，仅监听内网或通过 VPN 访问 `/admin`。
+5. **定期备份**：后台导出 JSON；SQLite 可直接备份 `data/inav.db`。
+6. 导入的书签 HTML / JSON 可能包含私密链接，请妥善保管导出文件。
+
+Nginx 反向代理示例：
+
+```nginx
+server {
+    listen 80;
+    server_name nav.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+---
+
+## 常见问题
+
+**Q：天气不显示？**
+
+天气来自 `api.open-meteo.com`，需要浏览器能访问外网；失败时卡片会显示书签概览数据。可在「站点设置 → 天气组件」关闭或修改城市经纬度。
+
+**Q：部分网站图标不显示？**
+
+图标优先使用站点 `favicon.ico`，再尝试 `favicon.png.pub` / Google / DuckDuckGo 图标服务；内网地址或无图标站点会显示首字母渐变图标。也可在链接编辑里手动填写图标 URL。
+
+**Q：切换 MySQL 后没有数据？**
+
+建表会执行，但数据库是新的。请先在原 SQLite 后台导出 JSON，切换后在新的后台导入。
+
+**Q：忘记管理员密码？**
+
+如果还有其他管理员，直接用它重置；否则可临时用 SQLite 工具清空 `users` 表中的管理员记录，重启后会按 `config.yaml` 的 `admin` 配置重新创建。生产环境请先备份数据库。
+
+**Q：可以关闭演示数据吗？**
+
+可以。把 `seed_demo` 改为 `false`，删除数据库后重启即可得到空白站点。
+
+---
+
+## License
+
+MIT。可自由用于个人或商业自托管场景。

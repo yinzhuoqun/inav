@@ -1,0 +1,394 @@
+{
+  "categories": [
+    {
+      "key": "office",
+      "name": "Office",
+      "icon": "fa fa-briefcase",
+      "description": "办公协作与效率工具",
+      "weight": 95,
+      "is_private": false,
+      "parent_key": null
+    },
+    {
+      "key": "program",
+      "name": "Program",
+      "icon": "fa fa-code",
+      "description": "开发、文档与部署",
+      "weight": 90,
+      "is_private": false,
+      "parent_key": null
+    },
+    {
+      "key": "frontend",
+      "name": "前端开发",
+      "icon": "fa fa-laptop-code",
+      "description": "前端框架与参考资料",
+      "weight": 80,
+      "is_private": false,
+      "parent_key": "program"
+    },
+    {
+      "key": "backend",
+      "name": "后端开发",
+      "icon": "fa fa-server",
+      "description": "后端框架、数据库与运维",
+      "weight": 78,
+      "is_private": false,
+      "parent_key": "program"
+    },
+    {
+      "key": "tools",
+      "name": "工具箱",
+      "icon": "fa fa-wrench",
+      "description": "精选在线工具，提升效率",
+      "weight": 85,
+      "is_private": false,
+      "parent_key": null
+    },
+    {
+      "key": "book",
+      "name": "BOOK",
+      "icon": "fa fa-book",
+      "description": "阅读、学习与资讯",
+      "weight": 70,
+      "is_private": false,
+      "parent_key": null
+    },
+    {
+      "key": "private",
+      "name": "私人收藏",
+      "icon": "fa fa-lock",
+      "description": "私密分类，仅登录管理员可见",
+      "weight": 60,
+      "is_private": true,
+      "parent_key": null
+    }
+  ],
+  "links": [
+    {
+      "category_key": "office",
+      "title": "飞书",
+      "url": "https://www.feishu.cn/",
+      "description": "先进企业协作与管理平台",
+      "weight": 100,
+      "is_top": true
+    },
+    {
+      "category_key": "office",
+      "title": "腾讯文档",
+      "url": "https://docs.qq.com/",
+      "description": "可多人协作的在线文档",
+      "weight": 92
+    },
+    {
+      "category_key": "office",
+      "title": "金山文档",
+      "url": "https://www.kdocs.cn/",
+      "description": "多人实时协作在线文档",
+      "weight": 90
+    },
+    {
+      "category_key": "office",
+      "title": "Notion",
+      "url": "https://www.notion.so/",
+      "description": "笔记、知识库与项目管理",
+      "weight": 88
+    },
+    {
+      "category_key": "office",
+      "title": "TinyPNG 图片压缩",
+      "url": "https://tinify.cn/",
+      "description": "智能压缩 PNG 与 JPEG 图片",
+      "weight": 82
+    },
+    {
+      "category_key": "office",
+      "title": "时间戳转换",
+      "url": "https://tool.lu/timestamp/",
+      "description": "Unix 时间戳在线转换",
+      "weight": 80
+    },
+    {
+      "category_key": "office",
+      "title": "vivo 互传网页版",
+      "url": "http://as.vivo.com/",
+      "description": "跨设备文件互传",
+      "weight": 70
+    },
+    {
+      "category_key": "office",
+      "title": "CAD 自学网",
+      "url": "https://www.cadzxw.com/",
+      "description": "CAD 教程与素材",
+      "weight": 60
+    },
+    {
+      "category_key": "office",
+      "title": "接口管理平台",
+      "url": "http://apidoc.nongchangshijie.com/group/246",
+      "description": "接口文档与调试",
+      "weight": 58
+    },
+    {
+      "category_key": "frontend",
+      "title": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/zh-CN/",
+      "description": "Web 开发权威文档",
+      "weight": 100,
+      "is_top": true
+    },
+    {
+      "category_key": "frontend",
+      "title": "Vue.js",
+      "url": "https://cn.vuejs.org/",
+      "description": "渐进式 JavaScript 框架",
+      "weight": 96
+    },
+    {
+      "category_key": "frontend",
+      "title": "React",
+      "url": "https://zh-hans.react.dev/",
+      "description": "用于构建用户界面的 JavaScript 库",
+      "weight": 94
+    },
+    {
+      "category_key": "frontend",
+      "title": "Vite",
+      "url": "https://cn.vitejs.dev/",
+      "description": "下一代前端构建工具",
+      "weight": 90
+    },
+    {
+      "category_key": "frontend",
+      "title": "Element Plus",
+      "url": "https://element-plus.org/zh-CN/",
+      "description": "基于 Vue 3 的组件库",
+      "weight": 88
+    },
+    {
+      "category_key": "frontend",
+      "title": "Tailwind CSS",
+      "url": "https://tailwindcss.com/",
+      "description": "原子化 CSS 框架",
+      "weight": 84
+    },
+    {
+      "category_key": "frontend",
+      "title": "Can I use",
+      "url": "https://caniuse.com/",
+      "description": "浏览器特性兼容性查询",
+      "weight": 80
+    },
+    {
+      "category_key": "frontend",
+      "title": "Bootstrap",
+      "url": "https://www.bootcss.com/",
+      "description": "Bootstrap 中文文档",
+      "weight": 72
+    },
+    {
+      "category_key": "backend",
+      "title": "FastAPI",
+      "url": "https://fastapi.tiangolo.com/zh/",
+      "description": "高性能 Python Web 框架",
+      "weight": 100,
+      "is_top": true
+    },
+    {
+      "category_key": "backend",
+      "title": "Python",
+      "url": "https://www.python.org/",
+      "description": "Python 官方网站",
+      "weight": 96
+    },
+    {
+      "category_key": "backend",
+      "title": "SQLAlchemy",
+      "url": "https://www.sqlalchemy.org/",
+      "description": "Python SQL 工具包与 ORM",
+      "weight": 92
+    },
+    {
+      "category_key": "backend",
+      "title": "Docker Hub",
+      "url": "https://hub.docker.com/",
+      "description": "容器镜像仓库",
+      "weight": 88
+    },
+    {
+      "category_key": "backend",
+      "title": "Caddy",
+      "url": "https://caddyserver.com/download",
+      "description": "自动 HTTPS 的 Web 服务器",
+      "weight": 84
+    },
+    {
+      "category_key": "backend",
+      "title": "GitHub",
+      "url": "https://github.com/",
+      "description": "全球最大的代码托管平台",
+      "weight": 80
+    },
+    {
+      "category_key": "backend",
+      "title": "Stack Overflow",
+      "url": "https://stackoverflow.com/",
+      "description": "程序员问答社区",
+      "weight": 76
+    },
+    {
+      "category_key": "backend",
+      "title": "PyPI",
+      "url": "https://pypi.org/",
+      "description": "Python 软件包索引",
+      "weight": 70
+    },
+    {
+      "category_key": "tools",
+      "title": "IT-Tools",
+      "url": "https://it-tools.tech/",
+      "description": "一站式开发者在线工具",
+      "weight": 100,
+      "is_top": true
+    },
+    {
+      "category_key": "tools",
+      "title": "Excalidraw",
+      "url": "https://excalidraw.com/",
+      "description": "手绘风格的白板工具",
+      "weight": 94
+    },
+    {
+      "category_key": "tools",
+      "title": "Regex101",
+      "url": "https://regex101.com/",
+      "description": "正则表达式在线调试",
+      "weight": 90
+    },
+    {
+      "category_key": "tools",
+      "title": "JSON 在线解析",
+      "url": "https://www.json.cn/",
+      "description": "JSON 格式化与校验",
+      "weight": 88
+    },
+    {
+      "category_key": "tools",
+      "title": "Carbon",
+      "url": "https://carbon.now.sh/",
+      "description": "生成漂亮的代码截图",
+      "weight": 82
+    },
+    {
+      "category_key": "tools",
+      "title": "remove.bg",
+      "url": "https://www.remove.bg/zh",
+      "description": "一键移除图片背景",
+      "weight": 78
+    },
+    {
+      "category_key": "tools",
+      "title": "草料二维码",
+      "url": "https://cli.im/",
+      "description": "二维码生成与管理",
+      "weight": 72
+    },
+    {
+      "category_key": "tools",
+      "title": "Unsplash",
+      "url": "https://unsplash.com/",
+      "description": "免费高清图库",
+      "weight": 66
+    },
+    {
+      "category_key": "book",
+      "title": "微信读书",
+      "url": "https://weread.qq.com/",
+      "description": "海量书籍在线阅读",
+      "weight": 100,
+      "is_top": true
+    },
+    {
+      "category_key": "book",
+      "title": "豆瓣读书",
+      "url": "https://book.douban.com/",
+      "description": "图书评分与评论",
+      "weight": 92
+    },
+    {
+      "category_key": "book",
+      "title": "少数派",
+      "url": "https://sspai.com/",
+      "description": "高效工作，品质生活",
+      "weight": 88
+    },
+    {
+      "category_key": "book",
+      "title": "阮一峰的网络日志",
+      "url": "https://www.ruanyifeng.com/blog/",
+      "description": "技术随笔与每周分享",
+      "weight": 84
+    },
+    {
+      "category_key": "book",
+      "title": "Hacker News",
+      "url": "https://news.ycombinator.com/",
+      "description": "极客新闻与讨论",
+      "weight": 80
+    },
+    {
+      "category_key": "book",
+      "title": "掘金",
+      "url": "https://juejin.cn/",
+      "description": "面向开发者的技术社区",
+      "weight": 76
+    },
+    {
+      "category_key": "book",
+      "title": "funNLP",
+      "url": "https://github.com/fighting41love/funNLP",
+      "description": "中文 NLP 资源大全",
+      "weight": 70
+    },
+    {
+      "category_key": "book",
+      "title": "Some-Many-Books",
+      "url": "https://github.com/Dujltqzv/Some-Many-Books",
+      "description": "书籍资源整理",
+      "weight": 66
+    },
+    {
+      "category_key": "private",
+      "title": "NAS 控制台",
+      "url": "http://192.168.1.10:5000/",
+      "description": "群晖 DSM 管理入口（示例地址）",
+      "weight": 100,
+      "is_private": true,
+      "is_top": true
+    },
+    {
+      "category_key": "private",
+      "title": "路由器管理",
+      "url": "http://192.168.1.1/",
+      "description": "内网路由器后台（示例地址）",
+      "weight": 90,
+      "is_private": true
+    },
+    {
+      "category_key": "private",
+      "title": "内网 GitLab",
+      "url": "http://192.168.1.20:8080/",
+      "description": "私有代码仓库（示例地址）",
+      "weight": 80,
+      "is_private": true
+    },
+    {
+      "category_key": "private",
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/",
+      "description": "AI 对话助手",
+      "weight": 70,
+      "is_private": true
+    }
+  ]
+}

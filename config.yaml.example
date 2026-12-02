@@ -1,0 +1,57 @@
+# ============================================================
+#  iNav configuration
+#  Docs: README.md
+# ============================================================
+
+app:
+  name: iNav
+  host: 0.0.0.0
+  port: 8000
+  # 开发模式：允许 Vite dev server 跨域访问
+  debug: false
+  cors_origins:
+    - http://localhost:5173
+    - http://127.0.0.1:5173
+
+# ------------------------------------------------------------
+#  Database: sqlite (default) or mysql
+#  Switch `type` to mysql and fill in the mysql section.
+#  Tables are created automatically on first startup.
+# ------------------------------------------------------------
+database:
+  type: sqlite
+  sqlite:
+    path: data/inav.db
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    user: root
+    password: "123456"
+    database: inav
+    charset: utf8mb4
+    # 连接池参数（可选）
+    pool_size: 10
+    max_overflow: 20
+
+# ------------------------------------------------------------
+#  Security / auth
+#  IMPORTANT: change secret_key before deploying to the internet.
+# ------------------------------------------------------------
+security:
+  secret_key: "inav-please-change-this-secret-key-2026"
+  access_token_expire_minutes: 720
+
+# ------------------------------------------------------------
+#  Initial administrator (created only when the user table is empty)
+# ------------------------------------------------------------
+admin:
+  username: admin
+  password: "iNav20261202@sz"
+  nickname: 管理员
+  email: ""
+
+# ------------------------------------------------------------
+#  Demo data: import data/seed/demo_data.json when the DB is empty.
+#  Set to false if you want a completely blank site.
+# ------------------------------------------------------------
+seed_demo: true
