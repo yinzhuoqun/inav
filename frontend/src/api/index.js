@@ -44,6 +44,7 @@ export function errorMessage(error, fallback = '操作失败，请稍后重试')
 
 export const publicApi = {
   site: () => api.get('/public/site'),
+  stats: () => api.get('/public/stats'),
   visit: (path = '/') => api.post('/public/visit', null, { params: { path } }),
   trackClick: (id) =>
     api.post(`/public/links/${id}/click`, null, {

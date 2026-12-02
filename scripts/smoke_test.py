@@ -53,6 +53,12 @@ def main() -> None:
         "private categories hidden without token",
     )
 
+    r = anon.get("/api/public/stats")
+    check(
+        r.status_code == 200 and "clicks" in r.json().get("stats", {}),
+        "public stats endpoint",
+    )
+
     r = client.get("/api/public/site", headers=auth)
     private_site = r.json()
     check(

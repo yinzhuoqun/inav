@@ -273,8 +273,56 @@ function trackVisit() {
     .catch(() => {})
 }
 
+let statsRefreshing = false
+let lastStatsRefresh = 0
+let pendingClicks = 0
+
+async function refreshStats() {
+  if (pendingClicks > 0) return
+  const now = Date.now()
+  if (statsRefreshing || now - lastStatsRefresh < 1200) return
+  statsRefreshing = true
+  lastStatsRefresh = now
+  try {
+    const { data } = await publicApi.stats()
+    if (data?.stats) {
+      siteData.value.stats = { ...siteData.value.stats, ...data.stats }
+    }
+  } catch {
+    /* stats refresh is non-critical */
+  } finally {
+    statsRefreshing = false
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') refreshStats()
+}
+
 function trackClick(link) {
-  publicApi.trackClick(link.id).catch(() => {})
+  const previousClicks = Number(link.clicks) || 0
+  pendingClicks += 1
+  link.clicks = previousClicks + 1
+  if (siteData.value.stats) {
+    siteData.value.stats.clicks = (Number(siteData.value.stats.clicks) || 0) + 1
+  }
+
+  publicApi
+    .trackClick(link.id)
+    .then(({ data }) => {
+      if (data && typeof data.clicks === 'number') {
+        link.clicks = Math.max(link.clicks, data.clicks)
+      }
+    })
+    .catch(() => {
+      link.clicks = previousClicks
+      if (siteData.value.stats) {
+        siteData.value.stats.clicks = Math.max(0, (Number(siteData.value.stats.clicks) || 0) - 1)
+      }
+    })
+    .finally(() => {
+      pendingClicks = Math.max(0, pendingClicks - 1)
+    })
 }
 
 function openLink(link) {
@@ -374,11 +422,17 @@ onMounted(() => {
   load()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('focus', refreshStats)
+  window.addEventListener('pageshow', refreshStats)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('focus', refreshStats)
+  window.removeEventListener('pageshow', refreshStats)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   document.body.style.overflow = ''
 })
 </script>

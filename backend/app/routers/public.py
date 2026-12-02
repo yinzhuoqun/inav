@@ -71,6 +71,39 @@ def public_settings_only(db: Session = Depends(get_db)):
     return {"settings": public_settings(_setting_values(db))}
 
 
+@router.get("/stats")
+def public_stats(
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_optional_user),
+):
+    """Lightweight live counters for the homepage footer/sidebar."""
+    is_admin = bool(user and user.role == "admin")
+    categories = db.scalars(select(Category)).all()
+    visible_categories = [c for c in categories if is_admin or not c.is_private]
+    visible_ids = {category.id for category in visible_categories}
+    if visible_ids:
+        links = db.scalars(select(Link).where(Link.category_id.in_(visible_ids))).all()
+        if not is_admin:
+            links = [link for link in links if not link.is_private]
+    else:
+        links = []
+
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    visits_today = db.scalar(
+        select(func.count(VisitLog.id)).where(VisitLog.created_at >= today_start)
+    ) or 0
+
+    return {
+        "stats": {
+            "links": len(links),
+            "categories": len(visible_categories),
+            "clicks": sum(link.clicks for link in links),
+            "visits_today": visits_today,
+        },
+        "authenticated": bool(user),
+    }
+
+
 @router.get("/site")
 def site(
     db: Session = Depends(get_db),
