@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .defaults import DEFAULT_SETTINGS
-from .models import Category, ClickLog, Link, Setting, User, VisitLog
+from .models import Category, Link, Setting, User
 from .security import hash_password
 
 logger = logging.getLogger("inav.seed")
@@ -112,38 +112,6 @@ def seed_demo_data(db: Session) -> None:
         db.add(link)
         links.append(link)
     db.flush()
-
-    # A little synthetic activity so the dashboard looks alive on first run.
-    for link in links:
-        if rng.random() < 0.75:
-            link.clicks = rng.randint(1, 90)
-    db.flush()
-
-    for day_offset in range(6, -1, -1):
-        day = now - timedelta(days=day_offset)
-        for _ in range(rng.randint(6, 16)):
-            db.add(
-                VisitLog(
-                    ip=f"127.0.0.1",
-                    user_agent="seed",
-                    path="/",
-                    created_at=day.replace(
-                        hour=rng.randint(8, 22), minute=rng.randint(0, 59)
-                    ),
-                )
-            )
-        for _ in range(rng.randint(4, 12)):
-            link = rng.choice(links)
-            db.add(
-                ClickLog(
-                    link_id=link.id,
-                    ip="127.0.0.1",
-                    user_agent="seed",
-                    created_at=day.replace(
-                        hour=rng.randint(8, 22), minute=rng.randint(0, 59)
-                    ),
-                )
-            )
 
     db.commit()
     logger.info("Imported demo data: %s categories, %s links", len(key_to_category), len(links))

@@ -167,6 +167,9 @@
       <div class="system-links">
         <a href="/docs" target="_blank" rel="noopener"><i class="fa-solid fa-code" /> API 文档</a>
         <a href="/" target="_blank" rel="noopener"><i class="fa-solid fa-house" /> 前台首页</a>
+        <button type="button" class="system-reset" :disabled="resetting" @click="resetStats">
+          <i class="fa-solid fa-eraser" /> {{ resetting ? '清空中…' : '清空统计' }}
+        </button>
       </div>
     </section>
   </div>
@@ -175,7 +178,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { statsApi, errorMessage } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import FaviconImg from '@/components/FaviconImg.vue'
@@ -184,6 +187,7 @@ import { compactNumber, formatDate, fromNow } from '@/utils/format'
 const auth = useAuthStore()
 const overview = ref(null)
 const loading = ref(true)
+const resetting = ref(false)
 const error = ref('')
 const trendChartRef = ref(null)
 const pieChartRef = ref(null)
@@ -398,6 +402,28 @@ async function load() {
     ElMessage.error(error.value)
   } finally {
     loading.value = false
+  }
+}
+
+async function resetStats() {
+  try {
+    await ElMessageBox.confirm(
+      '将清空所有访问 / 点击日志，并把每个书签的点击量归零。书签、分类和用户数据不会受影响。',
+      '清空统计数据',
+      { type: 'warning', confirmButtonText: '清空', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  resetting.value = true
+  try {
+    await statsApi.reset()
+    ElMessage.success('统计数据已清空')
+    await load()
+  } catch (err) {
+    ElMessage.error(errorMessage(err, '清空失败'))
+  } finally {
+    resetting.value = false
   }
 }
 
@@ -738,6 +764,23 @@ onBeforeUnmount(() => {
 }
 .system-links i {
   margin-right: 4px;
+}
+.system-reset {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11px;
+  color: #b0bccb;
+  cursor: pointer;
+}
+.system-reset:hover {
+  color: #dc2626;
+}
+.system-reset:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 @media (max-width: 1100px) {
   .stat-grid {

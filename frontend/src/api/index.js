@@ -96,6 +96,7 @@ export const settingApi = {
 export const statsApi = {
   overview: () => api.get('/admin/stats/overview'),
   systemInfo: () => api.get('/admin/system/info'),
+  reset: () => api.post('/admin/stats/reset'),
 }
 
 export const transferApi = {

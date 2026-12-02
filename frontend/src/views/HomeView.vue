@@ -263,20 +263,14 @@ async function load() {
 }
 
 function trackVisit() {
-  try {
-    if (sessionStorage.getItem('inav_visit_sent')) return
-    sessionStorage.setItem('inav_visit_sent', '1')
-    publicApi
-      .visit('/')
-      .then(() => {
-        if (siteData.value.stats) {
-          siteData.value.stats.visits_today = (siteData.value.stats.visits_today || 0) + 1
-        }
-      })
-      .catch(() => {})
-  } catch {
-    /* sessionStorage unavailable */
-  }
+  publicApi
+    .visit('/')
+    .then(({ data }) => {
+      if (data?.recorded && siteData.value.stats) {
+        siteData.value.stats.visits_today = (siteData.value.stats.visits_today || 0) + 1
+      }
+    })
+    .catch(() => {})
 }
 
 function trackClick(link) {

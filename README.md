@@ -253,6 +253,15 @@ OneNav 迁移建议：OneNav 后台「数据备份」导出 JSON → 在 iNav「
 
 ---
 
+## 统计口径
+
+- **今日访问**：前台首页每加载一次 +1；后台概览操作不计入访问。为保证数据真实，已取消按 IP 的 30 分钟去重，刷新首页就会增长。
+- **今日点击**：书签卡片被点击一次 +1，访问日志保留 IP / User-Agent 便于排查。
+- **演示数据**：`data/seed/demo_data.json` 只生成分类与书签，不再写入伪造的访问、点击数据。
+- **清空统计**：概览底部提供「清空统计」，会删除访问 / 点击日志并将所有书签点击量归零，不影响书签、分类和用户。
+
+---
+
 ## 浏览器快速添加（Bookmarklet）
 
 登录后台 →「内容管理 → 快速添加」，把页面上的 **添加到 iNav** 按钮拖到浏览器书签栏即可。以后打开任意网页，点一下书签栏按钮，就会把当前网页的标题和地址保存进 iNav。
@@ -312,6 +321,7 @@ javascript:(function () {
 | `/api/admin/users` | 用户管理 |
 | `/api/admin/settings` | 站点设置 |
 | `/api/admin/stats` | 概览统计 |
+| `/api/admin/stats/reset` | 清空访问 / 点击统计 |
 | `/api/admin/export` / `/api/admin/import` | 导入导出 |
 | `/api/quick-add` | 浏览器书签工具免登录添加（token 校验） |
 | `/api/admin/quick-add/token` | 生成 / 查看快速添加 token |

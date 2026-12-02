@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -163,29 +163,16 @@ def site(
 @router.post("/visit")
 def record_visit(request: Request, db: Session = Depends(get_db)):
     ip = client_ip(request)
-    path = "/"
-    try:
-        body = request.query_params.get("path", "/")
-        path = body[:255]
-    except Exception:  # pragma: no cover - defensive
-        path = "/"
-
-    cutoff = datetime.now() - timedelta(minutes=30)
-    recent = db.scalar(
-        select(VisitLog.id)
-        .where(VisitLog.ip == ip, VisitLog.created_at >= cutoff)
-        .limit(1)
-    )
-    if not recent:
-        db.add(
-            VisitLog(
-                ip=ip,
-                user_agent=request.headers.get("user-agent", "")[:255],
-                path=path,
-            )
+    path = request.query_params.get("path", "/")[:255] or "/"
+    db.add(
+        VisitLog(
+            ip=ip,
+            user_agent=request.headers.get("user-agent", "")[:255],
+            path=path,
         )
-        db.commit()
-    return {"ok": True}
+    )
+    db.commit()
+    return {"ok": True, "recorded": True}
 
 
 @router.post("/links/{link_id}/click")

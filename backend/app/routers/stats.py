@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -156,3 +156,13 @@ def system_info(db: Session = Depends(get_db), _: User = Depends(require_admin))
             "users": _count(db, User),
         },
     }
+
+
+@router.post("/stats/reset")
+def reset_stats(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Clear visit/click logs and reset every link's click counter."""
+    db.execute(delete(ClickLog))
+    db.execute(delete(VisitLog))
+    db.execute(update(Link).values(clicks=0))
+    db.commit()
+    return {"ok": True, "message": "访问与点击统计已清空"}
