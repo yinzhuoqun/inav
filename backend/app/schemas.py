@@ -221,6 +221,23 @@ class FetchMetaIn(BaseModel):
     url: str = Field(min_length=1, max_length=1024)
 
 
+class QuickAddIn(BaseModel):
+    token: str = Field(min_length=8, max_length=128)
+    url: str = Field(min_length=1, max_length=1024)
+    title: str = Field(default="", max_length=255)
+    description: str = Field(default="", max_length=500)
+    category_id: Optional[int] = None
+
+    @field_validator("url")
+    @classmethod
+    def quick_url(cls, value: str) -> str:
+        value = value.strip()
+        parsed = urlparse(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("请输入有效的 http(s) 链接")
+        return value
+
+
 # ---------------------------------------------------------------------------
 # Misc
 # ---------------------------------------------------------------------------

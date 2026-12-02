@@ -182,6 +182,11 @@ const contentMenu = [
     label: '导入与导出',
     icon: 'fa-solid fa-file-import',
   },
+  {
+    path: '/admin/quick-add',
+    label: '快速添加',
+    icon: 'fa-solid fa-bolt',
+  },
 ]
 
 const systemMenu = [

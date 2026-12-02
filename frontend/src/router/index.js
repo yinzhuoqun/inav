@@ -53,6 +53,12 @@ const routes = [
         meta: { title: '导入与导出' },
       },
       {
+        path: 'quick-add',
+        name: 'quick-add',
+        component: () => import('@/views/admin/QuickAddView.vue'),
+        meta: { title: '快速添加' },
+      },
+      {
         path: 'settings',
         name: 'settings',
         component: () => import('@/views/admin/SettingsView.vue'),

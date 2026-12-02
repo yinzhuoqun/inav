@@ -54,6 +54,11 @@ def create_access_token(user_id: int, role: str) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm=_ALGORITHM)
 
 
+def generate_api_token() -> str:
+    """High-entropy token for the browser quick-add bookmarklet."""
+    return secrets.token_urlsafe(32)
+
+
 def decode_token(token: str) -> Optional[dict[str, Any]]:
     try:
         return jwt.decode(

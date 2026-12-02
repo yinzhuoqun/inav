@@ -8,12 +8,14 @@ from . import (
     admin_users,
     auth,
     public,
+    quick_add,
     stats,
 )
 
 __all__ = [
     "auth",
     "public",
+    "quick_add",
     "stats",
     "admin_categories",
     "admin_links",

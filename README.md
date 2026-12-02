@@ -33,6 +33,7 @@
 - 链接管理：搜索筛选、分页、批量删除 / 移动 / 私密 / 置顶、URL 智能识别标题描述图标
 - 用户管理：新增、编辑、禁用、重置密码、角色；保护最后一个管理员
 - 导入导出：Chrome / Edge 书签 HTML、iNav JSON、**OneNav JSON / HTML 迁移**；自动去重
+- 快速添加：生成浏览器 Bookmarklet，任意网页一键收藏到默认分类
 - 站点设置：站点信息、搜索引擎、主题色、头部风格、天气坐标、统计开关
 - 个人中心：资料修改、修改密码
 
@@ -44,7 +45,7 @@
 - 前端构建产物由 FastAPI 直接托管，单端口部署
 - 响应式管理表格：按视口自动收起次要列，手机端保留核心信息与行内操作
 - 站点主题色会同步应用在前台、登录页与后台控件
-- 附带 37 项端到端 API 冒烟测试
+- 附带 43 项端到端 API 冒烟测试
 
 ---
 
@@ -251,6 +252,35 @@ OneNav 迁移建议：OneNav 后台「数据备份」导出 JSON → 在 iNav「
 
 ---
 
+## 浏览器快速添加（Bookmarklet）
+
+登录后台 →「内容管理 → 快速添加」，把页面上的 **添加到 iNav** 按钮拖到浏览器书签栏即可。以后打开任意网页，点一下书签栏按钮，就会把当前网页的标题和地址保存进 iNav。
+
+![快速添加](docs/screenshots/quick-add.png)
+
+实现原理：
+
+1. 后台为管理员生成独立 token；
+2. Bookmarklet 打开 `/quick-add#token=...&url=...&title=...`，token 放在 URL hash 中，不进入服务端访问日志；
+3. 弹窗页面把 token、URL、标题以 JSON POST 到 `/api/quick-add`；
+4. 后端校验 token、URL 去重，按「快速添加」页设置的默认分类写入书签。
+
+等价 JavaScript 代码（后台页面会自动生成并填入真实 token）：
+
+```js
+javascript:(function () {
+  var u = encodeURIComponent(location.href);
+  var t = encodeURIComponent(document.title);
+  var base = 'http://your-host:8000/quick-add#token=YOUR_TOKEN&url=';
+  var w = window.open(base + u + '&title=' + t, 'inav_quick_add', 'width=460,height=440');
+  if (!w) location.href = base + u + '&title=' + t;
+})()
+```
+
+> 如果 iNav 使用 HTTPS，请把代码中的 `http://` 改为 `https://`。Token 等同于「添加书签」权限，请勿公开分享；在「快速添加」页可随时重新生成，旧工具会立即失效。
+
+---
+
 ## API
 
 - Swagger UI：<http://127.0.0.1:8000/docs>
@@ -269,6 +299,8 @@ OneNav 迁移建议：OneNav 后台「数据备份」导出 JSON → 在 iNav「
 | `/api/admin/settings` | 站点设置 |
 | `/api/admin/stats` | 概览统计 |
 | `/api/admin/export` / `/api/admin/import` | 导入导出 |
+| `/api/quick-add` | 浏览器书签工具免登录添加（token 校验） |
+| `/api/admin/quick-add/token` | 生成 / 查看快速添加 token |
 
 ---
 
@@ -322,7 +354,7 @@ python scripts/smoke_test.py
 INAV_SMOKE_PASSWORD="你的管理员密码" python scripts/smoke_test.py
 ```
 
-覆盖登录、权限、私密可见性、分类/链接/用户 CRUD、批量操作、点击统计、JSON/HTML 导出、浏览器书签导入、OneNav JSON 迁移、去重、设置生效等 37 项检查。测试会自动清理自己创建的测试数据。
+覆盖登录、权限、私密可见性、分类/链接/用户 CRUD、批量操作、点击统计、JSON/HTML 导出、浏览器书签导入、OneNav JSON 迁移、快速添加、去重、设置生效等 43 项检查。测试会自动清理自己创建的测试数据。
 
 前端页面已经过高分屏与移动端（390px）实际浏览器验证，截图见 `docs/screenshots/`。
 

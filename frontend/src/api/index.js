@@ -116,4 +116,9 @@ export const transferApi = {
     }),
 }
 
+export const quickAddApi = {
+  token: () => api.get('/admin/quick-add/token'),
+  rotateToken: () => api.post('/admin/quick-add/token/rotate'),
+}
+
 export default api

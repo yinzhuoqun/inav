@@ -288,6 +288,56 @@ def main() -> None:
     check(r.status_code == 200, "login with new password")
     client.delete(f"/api/admin/users/{user['id']}", headers=auth)
 
+    # -- quick add ----------------------------------------------------------
+    r = client.get("/api/admin/quick-add/token", headers=auth)
+    check(r.status_code == 200 and r.json().get("token"), "get quick-add token")
+    quick_token = r.json()["token"]
+
+    r = client.post(
+        "/api/quick-add",
+        json={
+            "token": quick_token,
+            "url": "https://example.com/quick-smoke",
+            "title": "Smoke Quick Add",
+        },
+    )
+    check(
+        r.status_code == 200 and r.json()["created"] is True,
+        "quick-add creates bookmark",
+        r.text[:300],
+    )
+    quick_link_id = r.json()["id"]
+
+    r = client.post(
+        "/api/quick-add",
+        json={
+            "token": quick_token,
+            "url": "https://example.com/quick-smoke/",
+            "title": "Smoke Quick Add",
+        },
+    )
+    check(
+        r.status_code == 200
+        and r.json()["created"] is False
+        and r.json()["id"] == quick_link_id,
+        "quick-add deduplicates urls",
+    )
+
+    r = client.post(
+        "/api/quick-add",
+        json={"token": "invalid-token", "url": "https://example.com/nope"},
+    )
+    check(r.status_code == 401, "quick-add rejects invalid token")
+
+    r = client.get("/quick-add")
+    check(
+        r.status_code == 200 and "快速添加到 iNav" in r.text,
+        "quick-add popup page",
+    )
+
+    r = client.delete(f"/api/admin/links/{quick_link_id}", headers=auth)
+    check(r.status_code == 200, "cleanup quick-add bookmark")
+
     # -- settings -----------------------------------------------------------
     r = client.get("/api/admin/settings", headers=auth)
     check(r.status_code == 200, "read settings")

@@ -22,6 +22,7 @@ from .routers import (
     admin_users,
     auth,
     public,
+    quick_add,
     stats,
 )
 from .seed import seed_database
@@ -67,6 +68,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(public.router)
+app.include_router(quick_add.router)
 app.include_router(stats.router)
 app.include_router(admin_categories.router)
 app.include_router(admin_links.router)

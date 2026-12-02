@@ -20,6 +20,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "weather_lon": "121.4737",
     "show_stats": "true",
     "home_title": "我的书签，一处部署，随处访问",
+    "quick_add_category_id": "",
 }
 
 PUBLIC_SETTING_KEYS: tuple[str, ...] = tuple(DEFAULT_SETTINGS.keys())
