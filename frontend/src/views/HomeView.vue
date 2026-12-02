@@ -1,5 +1,5 @@
 <template>
-  <div id="top" class="home">
+  <div id="top" class="home" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <div class="bg-ornament ornament-a" />
     <div class="bg-ornament ornament-b" />
 
@@ -25,10 +25,12 @@
         :authenticated="siteData.authenticated"
         :user="siteData.user"
         :active-id="activeId"
+        :collapsed="sidebarCollapsed"
         @select="selectCategory"
         @login="goAdminLogin"
         @admin="goAdmin"
         @close="mobileOpen = false"
+        @toggle-collapse="toggleSidebarCollapse"
       />
       <div v-if="mobileOpen" class="sidebar-mask" @click="mobileOpen = false" />
 
@@ -168,6 +170,13 @@ const siteData = ref({
 })
 const query = ref('')
 const mobileOpen = ref(false)
+let storedCollapsed = '0'
+try {
+  storedCollapsed = localStorage.getItem('inav_home_sidebar_collapsed') || '0'
+} catch {
+  storedCollapsed = '0'
+}
+const sidebarCollapsed = ref(storedCollapsed === '1')
 const activeId = ref(null)
 const showBackTop = ref(false)
 const searchPanelRef = ref(null)
@@ -363,6 +372,18 @@ function goAdminLogin() {
   router.push('/admin/login')
 }
 
+function toggleSidebarCollapse() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try {
+    localStorage.setItem(
+      'inav_home_sidebar_collapsed',
+      sidebarCollapsed.value ? '1' : '0'
+    )
+  } catch {
+    /* localStorage can be unavailable in private mode */
+  }
+}
+
 function backTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -484,6 +505,7 @@ onBeforeUnmount(() => {
   margin-left: 258px;
   padding: 24px 28px 28px;
   max-width: 1720px;
+  transition: margin-left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .topbar {
   display: flex;
@@ -745,6 +767,11 @@ onBeforeUnmount(() => {
     width: auto;
     flex: 1;
     min-height: 168px;
+  }
+}
+@media (min-width: 961px) {
+  .home.sidebar-collapsed .home-main {
+    margin-left: 76px;
   }
 }
 @media (max-width: 960px) {

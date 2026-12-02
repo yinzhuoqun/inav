@@ -1,5 +1,5 @@
 <template>
-  <aside class="sidebar">
+  <aside class="sidebar" :class="{ collapsed }">
     <div class="brand">
       <a class="brand-mark" href="/" aria-label="iNav 首页">
         <i class="fa-solid fa-bookmark" />
@@ -8,6 +8,15 @@
         <strong>{{ settings.logo_text || settings.site_name || 'iNav' }}</strong>
         <span>{{ settings.site_subtitle || '书签管理' }}</span>
       </div>
+      <button
+        class="collapse-btn"
+        type="button"
+        :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
+        :title="collapsed ? '展开侧边栏' : '收起侧边栏'"
+        @click="$emit('toggle-collapse')"
+      >
+        <i :class="collapsed ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left'" />
+      </button>
       <button class="close-btn" type="button" aria-label="关闭菜单" @click="$emit('close')">
         <i class="fa-solid fa-xmark" />
       </button>
@@ -20,7 +29,8 @@
           <button
             type="button"
             class="nav-item"
-            :class="{ active: activeId === category.id }"
+            :class="{ active: isCategoryActive(category) }"
+            :title="`${category.name} · ${category.link_count} 个书签`"
             @click="$emit('select', category.id)"
           >
             <CategoryIcon :icon="category.icon" :size="32" />
@@ -83,20 +93,31 @@
         </div>
       </div>
 
-      <div v-if="authenticated" class="user-card">
+      <div
+        v-if="authenticated"
+        class="user-card"
+        :title="collapsed ? (user?.role === 'admin' ? '进入管理后台' : '已登录') : ''"
+        @click="onUserClick"
+      >
         <span class="avatar">{{ (user?.nickname || user?.username || 'A').slice(0, 1) }}</span>
         <div class="user-meta">
           <strong>{{ user?.nickname || user?.username }}</strong>
           <span>{{ user?.role === 'admin' ? '管理员' : '用户' }} · 已登录</span>
         </div>
-        <button v-if="user?.role === 'admin'" class="user-action" type="button" title="进入管理后台" @click="$emit('admin')">
+        <button
+          v-if="user?.role === 'admin'"
+          class="user-action"
+          type="button"
+          title="进入管理后台"
+          @click.stop="$emit('admin')"
+        >
           <i class="fa-solid fa-sliders" />
         </button>
         <span v-else class="user-action static" title="普通用户">
           <i class="fa-regular fa-circle-user" />
         </span>
       </div>
-      <div v-else class="user-card guest" @click="$emit('login')">
+      <div v-else class="user-card guest" title="登录管理书签" @click="$emit('login')">
         <span class="avatar guest-avatar"><i class="fa-regular fa-user" /></span>
         <div class="user-meta">
           <strong>尚未登录</strong>
@@ -119,14 +140,30 @@ const props = defineProps({
   authenticated: { type: Boolean, default: false },
   user: { type: Object, default: null },
   activeId: { type: [Number, String], default: null },
+  collapsed: { type: Boolean, default: false },
 })
 
-defineEmits(['select', 'login', 'admin', 'close'])
+const emit = defineEmits(['select', 'login', 'admin', 'close', 'toggle-collapse'])
 
 const expanded = reactive({})
 
 function toggle(id) {
   expanded[id] = !expanded[id]
+}
+
+function isCategoryActive(category) {
+  return (
+    props.activeId === category.id ||
+    (category.children || []).some((child) => child.id === props.activeId)
+  )
+}
+
+function onUserClick() {
+  if (!props.authenticated) {
+    emit('login')
+  } else if (props.user?.role === 'admin') {
+    emit('admin')
+  }
 }
 
 watch(
@@ -157,6 +194,7 @@ watch(
   border-right: 1px solid rgba(226, 232, 240, 0.9);
   backdrop-filter: blur(18px);
   box-shadow: 8px 0 30px rgba(15, 23, 42, 0.035);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .brand {
@@ -181,6 +219,7 @@ watch(
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
   line-height: 1.15;
 }
 .brand-text strong {
@@ -195,6 +234,25 @@ watch(
   letter-spacing: 2.4px;
   text-transform: uppercase;
   color: #9aa8ba;
+}
+.collapse-btn {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e6ebf2;
+  border-radius: 8px;
+  background: #fff;
+  color: #94a3b8;
+  font-size: 9px;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.collapse-btn:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, #fff);
+  background: var(--accent-soft);
 }
 .close-btn {
   display: none;
@@ -478,6 +536,64 @@ watch(
   transform: translateY(-4px);
 }
 
+@media (min-width: 961px) {
+  .sidebar.collapsed {
+    width: 76px;
+  }
+  .sidebar.collapsed .brand {
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 0 14px;
+  }
+  .sidebar.collapsed .brand-text {
+    display: none;
+  }
+  .sidebar.collapsed .collapse-btn {
+    margin: 0;
+  }
+  .sidebar.collapsed .nav-scroll {
+    padding: 2px 8px 12px;
+  }
+  .sidebar.collapsed .nav-label {
+    display: none;
+  }
+  .sidebar.collapsed .nav-item {
+    justify-content: center;
+    gap: 0;
+    padding: 8px 0;
+  }
+  .sidebar.collapsed .nav-name,
+  .sidebar.collapsed .nav-count,
+  .sidebar.collapsed .nav-chevron,
+  .sidebar.collapsed .sub-list {
+    display: none;
+  }
+  .sidebar.collapsed .nav-empty span {
+    display: none;
+  }
+  .sidebar.collapsed .sidebar-foot {
+    padding: 10px 8px;
+  }
+  .sidebar.collapsed .mini-stats {
+    display: none;
+  }
+  .sidebar.collapsed .user-card {
+    flex-direction: column;
+    gap: 5px;
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .sidebar.collapsed .user-meta,
+  .sidebar.collapsed .user-action,
+  .sidebar.collapsed .enter-icon {
+    display: none;
+  }
+  .sidebar.collapsed .avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 @media (max-width: 960px) {
   .sidebar {
     transform: translateX(-100%);
@@ -486,6 +602,9 @@ watch(
   }
   .sidebar.open {
     transform: translateX(0);
+  }
+  .collapse-btn {
+    display: none;
   }
   .close-btn {
     display: grid;
