@@ -37,7 +37,7 @@
 - 天气城市支持浏览器自动定位与城市搜索，自动填充经纬度
 - 书签卡片：自动获取 favicon、悬停动效、置顶标记、私密标记
 - 私密分类 / 私密链接仅登录管理员可见
-- 点击统计、访问统计、今日数据
+- 点击统计、访问统计、今日数据，点击后计数即时更新，切回页面自动同步
 - 完整移动端适配（抽屉菜单、响应式卡片）
 - 站点名称、副标题、主题色、头部风格、公告、页脚、备案号均可在后台修改
 
@@ -51,6 +51,7 @@
 - 快速添加：生成浏览器 Bookmarklet，任意网页一键收藏到默认分类，配置 AI 后自动归类
 - AI 智能归类（可选）：接入 OpenAI 兼容模型，为书签批量推荐分类，确认后才写入
 - 站点设置：站点信息、搜索引擎、主题色、头部风格、天气坐标、统计开关
+- 概览支持「清空统计」，重置访问 / 点击日志与点击量
 - 个人中心：资料修改、修改密码
 
 ### 工程
@@ -187,6 +188,16 @@ admin:
   email: ""
 
 seed_demo: true          # 数据库为空时导入 data/seed/demo_data.json
+
+# 可选：AI 自动归类（默认关闭，详见下方「AI 智能归类」）
+ai:
+  enabled: false
+  base_url: "https://api.deepseek.com/v1"
+  api_key: ""
+  model: "deepseek-chat"
+  timeout: 60            # 单次请求超时（秒）
+  batch_size: 15         # 每次打包多少条书签
+  send_private_links: false
 ```
 
 - 表结构在启动时由 SQLAlchemy 自动创建（`create_all`），无需手动执行 SQL。
@@ -348,7 +359,10 @@ ai:
 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
 | 阿里通义 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
 | 月之暗面 | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+| 火山方舟 | 以控制台给出的接入地址为准（常见为 `https://ark.cn-beijing.volces.com/api/v3`） | 控制台里的模型名 / 推理接入点 |
 | 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b`（api_key 随便填） |
+
+> `base_url` 会拼上 `/chat/completions` 作为请求地址；如果你的平台地址本身不以 `/v1` 结尾，直接照控制台给的填即可。
 
 容器部署可用环境变量代替配置文件：`INAV_AI_ENABLED`、`INAV_AI_BASE_URL`、`INAV_AI_API_KEY`、`INAV_AI_MODEL`。
 
@@ -425,17 +439,19 @@ iNav/
 │       ├── security.py       # PBKDF2 密码哈希 + JWT
 │       ├── deps.py           # 登录 / 管理员依赖
 │       ├── seed.py           # 初始化管理员、设置与演示数据
-│       └── routers/          # 各业务路由
+│       └── routers/          # auth / public / quick_add / ai / 各管理路由
 ├── data/
 │   ├── seed/demo_data.json   # 演示书签
 │   └── inav.db               # SQLite 数据库（运行时生成）
 ├── frontend/
+│   ├── public/               # favicon.ico / apple-touch-icon 等
 │   ├── src/
 │   │   ├── views/            # 首页、登录、后台页面
-│   │   ├── components/       # 搜索、时钟、天气、卡片、侧边栏
+│   │   ├── components/       # 搜索、时钟、天气、卡片、侧边栏、AI 归类弹窗
+│   │   ├── composables/      # 视口宽度等复用逻辑
 │   │   ├── api/              # axios 封装
 │   │   ├── stores/           # Pinia 登录状态
-│   │   └── styles/           # 设计变量与全局样式
+│   │   └── styles/           # 设计变量、全局样式、前台深色主题
 │   └── dist/                 # 构建产物（由后端托管）
 ├── scripts/
 │   └── smoke_test.py         # 端到端 API 冒烟测试
@@ -472,6 +488,7 @@ INAV_SMOKE_PASSWORD="你的管理员密码" python scripts/smoke_test.py
 4. **限制后台暴露**：如无公网需求，仅监听内网或通过 VPN 访问 `/admin`。
 5. **定期备份**：后台导出 JSON；SQLite 可直接备份 `data/inav.db`。
 6. 导入的书签 HTML / JSON 可能包含私密链接，请妥善保管导出文件。
+7. **AI Key 只放在配置文件或环境变量里**，不要提交到仓库；启用 AI 时注意书签 URL 可能含内网地址，必要时改用本地 Ollama 或保持 `send_private_links: false`。
 
 Nginx 反向代理示例：
 
@@ -513,6 +530,17 @@ server {
 **Q：可以关闭演示数据吗？**
 
 可以。把 `seed_demo` 改为 `false`，删除数据库后重启即可得到空白站点。
+
+**Q：AI 归类报错或很慢？**
+
+先看 `GET /api/admin/ai/status` 返回的 `message`：
+
+- `AI 功能未启用` / `缺少 AI API Key`：检查 `config.yaml` 的 `ai` 段并重启；
+- `AI 服务鉴权失败`：`api_key` 不正确或已过期；
+- `AI 服务返回 4xx`：检查 `base_url` 与 `model` 是否匹配该平台（多数平台用 `/v1` 结尾，火山方舟等以自己的控制台地址为准）；
+- 超时：把 `ai.timeout` 调大，或减少 `ai.batch_size`。
+
+快速添加有 8 秒硬超时，超时会自动回落到默认分类，不影响收藏。
 
 ---
 
