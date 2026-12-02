@@ -3,6 +3,16 @@
     <div class="glow glow-a" />
     <div class="glow glow-b" />
     <div class="grid-lines" />
+    <button
+      class="theme-toggle"
+      type="button"
+      :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+      :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+      @click="$emit('toggle-theme')"
+    >
+      <i :class="isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'" />
+      <span>{{ isDark ? '浅色' : '深色' }}</span>
+    </button>
     <div class="panel-content">
       <p class="eyebrow">
         <span class="dot" />
@@ -64,9 +74,10 @@ const props = defineProps({
   engineKey: { type: String, default: 'baidu' },
   headerStyle: { type: String, default: 'midnight' },
   homeTitle: { type: String, default: '' },
+  isDark: { type: Boolean, default: false },
 })
 
-defineEmits(['update:modelValue', 'search'])
+defineEmits(['update:modelValue', 'search', 'toggle-theme'])
 
 const inputRef = ref(null)
 const focused = ref(false)
@@ -138,6 +149,37 @@ defineExpose({ focus })
   background-size: 46px 46px;
   mask-image: radial-gradient(circle at 72% 40%, #000 0%, transparent 68%);
   pointer-events: none;
+}
+.theme-toggle {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 3;
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+.theme-toggle i {
+  font-size: 11px;
+  color: #fde68a;
 }
 .panel-content {
   position: relative;
@@ -298,6 +340,13 @@ kbd {
   .search-panel {
     min-height: 0;
     border-radius: 18px;
+  }
+  .theme-toggle {
+    top: 13px;
+    right: 14px;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 9.5px;
   }
   .panel-content {
     padding: 20px 18px;

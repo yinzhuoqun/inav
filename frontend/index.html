@@ -9,6 +9,18 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
+    <script>
+      (function () {
+        try {
+          if (location.pathname.indexOf('/admin') === 0) return
+          var saved = localStorage.getItem('inav_public_theme')
+          var dark = saved
+            ? saved === 'dark'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+          if (dark) document.documentElement.classList.add('public-dark')
+        } catch (e) {}
+      })()
+    </script>
     <title>iNav - 书签管理</title>
   </head>
   <body>

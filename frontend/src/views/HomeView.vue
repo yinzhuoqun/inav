@@ -1,5 +1,9 @@
 <template>
-  <div id="top" class="home" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
+  <div
+    id="top"
+    class="home"
+    :class="{ dark: isDark, 'sidebar-collapsed': sidebarCollapsed }"
+  >
     <div class="bg-ornament ornament-a" />
     <div class="bg-ornament ornament-b" />
 
@@ -57,7 +61,9 @@
             :engine-key="engineKey"
             :header-style="headerStyle"
             :home-title="settings.home_title"
+            :is-dark="isDark"
             @search="runSearch"
+            @toggle-theme="toggleTheme"
           />
           <div class="side-area">
             <ClockCard />
@@ -183,6 +189,35 @@ const searchPanelRef = ref(null)
 const year = new Date().getFullYear()
 
 let scrollTicking = false
+
+function getInitialDark() {
+  try {
+    const saved = localStorage.getItem('inav_public_theme')
+    if (saved === 'dark') return true
+    if (saved === 'light') return false
+  } catch {
+    /* ignore unavailable storage */
+  }
+  return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+}
+
+const isDark = ref(getInitialDark())
+
+function applyPublicDark(value) {
+  document.documentElement.classList.toggle('public-dark', value)
+}
+
+function toggleTheme() {
+  isDark.value = !isDark.value
+  applyPublicDark(isDark.value)
+  try {
+    localStorage.setItem('inav_public_theme', isDark.value ? 'dark' : 'light')
+  } catch {
+    /* ignore unavailable storage */
+  }
+}
+
+applyPublicDark(isDark.value)
 
 const settings = computed(() => siteData.value.settings || {})
 const stats = computed(() => siteData.value.stats || {})
@@ -455,6 +490,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pageshow', refreshStats)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   document.body.style.overflow = ''
+  document.documentElement.classList.remove('public-dark')
 })
 </script>
 
