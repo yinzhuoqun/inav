@@ -2,15 +2,27 @@
 
 一个参考 [OneNav](https://www.onenav.top/) 使用体验重新实现的**自托管书签（导航）管理系统**。前端 Vue 3，后端 FastAPI，数据通过 SQLAlchemy 持久化，默认 SQLite，改一行配置即可切换到 MySQL 8.0。
 
-首页保留了参考站点的布局：左侧分类栏、顶部搜索 / 时钟 / 天气卡片、按分类分组的书签卡片、私密分类与移动端适配；后台提供概览、分类、链接、用户、导入导出与站点设置。
+首页保留了参考站点的布局：左侧分类栏、顶部搜索 / 时钟 / 天气卡片、按分类分组的书签卡片；同时增加了侧边栏收起、深色 / 浅色模式、浏览器快速添加和移动端适配。后台提供概览、分类、链接、用户、导入导出与站点设置。
 
-![iNav 首页](docs/screenshots/home.png)
+## 界面预览
+
+### 桌面端
+
+| 浅色模式 | 深色模式 |
+| --- | --- |
+| ![iNav 浅色首页](docs/screenshots/home.png) | ![iNav 深色首页](docs/screenshots/dark-home.png) |
+
+> 截图中的主题色、天气城市来自站点设置，可在后台自由修改。
+
+### 移动端
+
+| 浅色模式 | 深色模式 |
+| --- | --- |
+| ![iNav 移动端浅色](docs/screenshots/mobile-home.png) | ![iNav 移动端深色](docs/screenshots/mobile-dark.png) |
+
+### 管理后台
 
 ![iNav 后台概览](docs/screenshots/dashboard.png)
-
-| 移动端首页 | 移动端链接管理 |
-| --- | --- |
-| ![移动端首页](docs/screenshots/mobile-home.png) | ![移动端链接管理](docs/screenshots/mobile-links.png) |
 
 ---
 
