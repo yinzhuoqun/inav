@@ -49,6 +49,7 @@
 - 用户管理：新增、编辑、禁用、重置密码、角色；保护最后一个管理员
 - 导入导出：Chrome / Edge 书签 HTML、iNav JSON、**OneNav JSON / HTML 迁移**；自动去重
 - 快速添加：生成浏览器 Bookmarklet，任意网页一键收藏到默认分类
+- AI 智能归类（可选）：接入 OpenAI 兼容模型，为书签批量推荐分类，确认后才写入
 - 站点设置：站点信息、搜索引擎、主题色、头部风格、天气坐标、统计开关
 - 个人中心：资料修改、修改密码
 
@@ -60,7 +61,7 @@
 - 前端构建产物由 FastAPI 直接托管，单端口部署
 - 响应式管理表格：按视口自动收起次要列，手机端保留核心信息与行内操作
 - 站点主题色会同步应用在前台、登录页与后台控件
-- 附带 44 项端到端 API 冒烟测试
+- 附带 47 项端到端 API 冒烟测试
 
 ---
 
@@ -203,6 +204,7 @@ seed_demo: true          # 数据库为空时导入 data/seed/demo_data.json
 | `INAV_DB_HOST` / `INAV_DB_PORT` / `INAV_DB_USER` / `INAV_DB_PASSWORD` / `INAV_DB_NAME` / `INAV_DB_CHARSET` | MySQL 连接信息 |
 | `INAV_SECRET_KEY` | JWT 密钥 |
 | `INAV_ADMIN_USERNAME` / `INAV_ADMIN_PASSWORD` / `INAV_ADMIN_NICKNAME` | 首次建库时的管理员账号 |
+| `INAV_AI_ENABLED` / `INAV_AI_BASE_URL` / `INAV_AI_API_KEY` / `INAV_AI_MODEL` | AI 归类配置（适合容器部署，避免 Key 落盘） |
 
 ---
 
@@ -318,6 +320,58 @@ javascript:(function () {
 
 ---
 
+## AI 智能归类（可选）
+
+书签多了之后，最累的是**整理**。这个功能让模型根据标题、网址和描述推荐分类，你确认后才会真正移动。
+
+**默认关闭**，不配置时后台不会出现可用入口，也不会有任何 AI 请求。
+
+### 启用方式
+
+在 `config.yaml` 中配置 `ai` 段后重启服务：
+
+```yaml
+ai:
+  enabled: true
+  base_url: "https://api.deepseek.com/v1"
+  api_key: "你的 API Key"
+  model: "deepseek-chat"
+  timeout: 60
+  batch_size: 15
+  send_private_links: false
+```
+
+兼容 **OpenAI Chat Completions 协议**，所以可以接：
+
+| 服务 | base_url | model 示例 |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| 阿里通义 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| 月之暗面 | `https://api.moonshot.cn/v1` | `moonshot-v1-8k` |
+| 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b`（api_key 随便填） |
+
+容器部署可用环境变量代替配置文件：`INAV_AI_ENABLED`、`INAV_AI_BASE_URL`、`INAV_AI_API_KEY`、`INAV_AI_MODEL`。
+
+### 使用方式
+
+1. 「链接管理」工具栏点击 **AI 智能归类**；
+2. 选择范围：**选中的 N 条** 或 **当前筛选的全部书签**；
+3. 点击「开始分析」，分批请求模型并显示进度；
+4. 在结果表格中核对「当前分类 → 建议分类 + 置信度 + 理由」，可只看需要调整的、只保留高置信度；
+5. 点击「应用 N 条建议」才会写入数据库。
+
+编辑单个链接时，「所属分类」右侧的 ✨ 按钮也可以直接让 AI 推荐一个分类。
+
+### 隐私与成本
+
+- 只发送**标题、网址、描述**，不发送账号数据；
+- 私密书签**默认跳过**（URL 里常含内网地址或 token），确实需要时再设置 `ai.send_private_links: true`；
+- 结果只是建议，不会自动改数据，可随时关闭功能；
+- 成本按 token 计：数百条书签约几次请求，一般不到几分钱；
+- 想完全不出内网，就用 Ollama 指向本地模型。
+
+---
+
 ## API
 
 - Swagger UI：<http://127.0.0.1:8000/docs>
@@ -339,6 +393,9 @@ javascript:(function () {
 | `/api/admin/export` / `/api/admin/import` | 导入导出 |
 | `/api/quick-add` | 浏览器书签工具免登录添加（token 校验） |
 | `/api/admin/quick-add/token` | 生成 / 查看快速添加 token |
+| `/api/admin/ai/status` | AI 配置状态 |
+| `/api/admin/ai/suggest` | 批量分类建议（按 id 或筛选条件） |
+| `/api/admin/ai/suggest-for-link` | 单条书签分类建议 |
 
 ---
 
@@ -392,7 +449,7 @@ python scripts/smoke_test.py
 INAV_SMOKE_PASSWORD="你的管理员密码" python scripts/smoke_test.py
 ```
 
-覆盖登录、权限、私密可见性、分类/链接/用户 CRUD、批量操作、点击统计、JSON/HTML 导出、浏览器书签导入、OneNav JSON 迁移、快速添加、去重、设置生效等 44 项检查。测试会自动清理自己创建的测试数据。
+覆盖登录、权限、私密可见性、分类/链接/用户 CRUD、批量操作、点击统计、JSON/HTML 导出、浏览器书签导入、OneNav JSON 迁移、快速添加、AI 归类入口、去重、设置生效等 47 项检查。测试会自动清理自己创建的测试数据。
 
 前端页面已经过高分屏与移动端（390px）实际浏览器验证，截图见 `docs/screenshots/`。
 

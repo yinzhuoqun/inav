@@ -57,6 +57,9 @@
         已选择 <strong>{{ selection.length }}</strong> 个链接
       </span>
       <div class="batch-actions">
+        <el-button size="small" round @click="aiDialogVisible = true">
+          <i class="fa-solid fa-wand-magic-sparkles" /> AI 归类
+        </el-button>
         <el-button size="small" round @click="batchMoveVisible = true">
           <i class="fa-solid fa-folder-tree" /> 移动到
         </el-button>
@@ -84,9 +87,14 @@
           <h2>全部链接</h2>
           <p class="sub">共 {{ total }} 个书签<template v-if="hasFilters">（已筛选）</template></p>
         </div>
-        <router-link to="/admin/transfer" class="panel-link">
-          <i class="fa-solid fa-file-import" /> 批量导入
-        </router-link>
+        <div class="head-tools">
+          <el-button size="small" round class="ai-entry" @click="aiDialogVisible = true">
+            <i class="fa-solid fa-wand-magic-sparkles" /> AI 智能归类
+          </el-button>
+          <router-link to="/admin/transfer" class="panel-link">
+            <i class="fa-solid fa-file-import" /> 批量导入
+          </router-link>
+        </div>
       </div>
 
       <el-table
@@ -226,9 +234,22 @@
             <el-input v-model="form.title" placeholder="例如：GitHub" maxlength="120" />
           </el-form-item>
           <el-form-item label="所属分类" prop="category_id">
-            <el-select v-model="form.category_id" placeholder="请选择分类" filterable style="width: 100%">
-              <el-option v-for="option in flatCategories" :key="option.id" :label="option.label" :value="option.id" />
-            </el-select>
+            <div class="category-row">
+              <el-select v-model="form.category_id" placeholder="请选择分类" filterable style="width: 100%">
+                <el-option v-for="option in flatCategories" :key="option.id" :label="option.label" :value="option.id" />
+              </el-select>
+              <el-tooltip content="让 AI 根据标题和网址推荐分类" placement="top">
+                <el-button
+                  round
+                  class="ai-pick-btn"
+                  :loading="aiPicking"
+                  :disabled="!form.url"
+                  @click="pickCategoryWithAi"
+                >
+                  <i class="fa-solid fa-wand-magic-sparkles" />
+                </el-button>
+              </el-tooltip>
+            </div>
           </el-form-item>
         </div>
 
@@ -296,6 +317,14 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <AiCategorizeDialog
+      v-model="aiDialogVisible"
+      :selected-ids="selectedIds"
+      :filter="filters"
+      :filter-total="total"
+      @applied="load"
+    />
   </div>
 </template>
 
@@ -304,7 +333,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import FaviconImg from '@/components/FaviconImg.vue'
-import { categoryApi, linkApi, errorMessage } from '@/api'
+import AiCategorizeDialog from '@/components/AiCategorizeDialog.vue'
+import { categoryApi, linkApi, aiApi, errorMessage } from '@/api'
 import { formatDate, hostOf } from '@/utils/format'
 import { useViewport } from '@/composables/useViewport'
 
@@ -322,6 +352,8 @@ const fetching = ref(false)
 const batching = ref(false)
 const drawerVisible = ref(false)
 const batchMoveVisible = ref(false)
+const aiDialogVisible = ref(false)
+const aiPicking = ref(false)
 const batchTarget = ref(null)
 const editing = ref(null)
 const selection = ref([])
@@ -514,6 +546,32 @@ async function recognize() {
   }
 }
 
+async function pickCategoryWithAi() {
+  if (aiPicking.value) return
+  if (!form.url || !/^https?:\/\//i.test(form.url)) {
+    ElMessage.warning('请先填写有效的 http(s) 链接')
+    return
+  }
+  aiPicking.value = true
+  try {
+    const { data } = await aiApi.suggestForLink({
+      title: form.title || '',
+      url: form.url,
+      description: form.description || '',
+    })
+    form.category_id = data.category_id
+    const percent = Math.round((data.confidence || 0) * 100)
+    ElMessage.success(
+      `已推荐分类「${data.category_name}」（置信度 ${percent}%）` +
+        (data.reason ? `：${data.reason}` : '')
+    )
+  } catch (err) {
+    ElMessage.error(errorMessage(err, 'AI 推荐失败'))
+  } finally {
+    aiPicking.value = false
+  }
+}
+
 async function save() {
   try {
     await formRef.value?.validate()
@@ -698,6 +756,35 @@ onMounted(async () => {
 }
 .table-panel {
   overflow: hidden;
+}
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ai-entry {
+  border-color: color-mix(in srgb, var(--accent) 30%, #fff);
+  color: color-mix(in srgb, var(--accent), #0b4a7a 18%);
+  background: var(--accent-soft);
+}
+.ai-entry:hover {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.ai-entry i {
+  margin-right: 4px;
+}
+.category-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.ai-pick-btn {
+  flex: none;
+  padding: 8px 11px;
+  color: var(--accent);
 }
 .panel-link {
   font-size: 11.5px;

@@ -123,4 +123,10 @@ export const quickAddApi = {
   rotateToken: () => api.post('/admin/quick-add/token/rotate'),
 }
 
+export const aiApi = {
+  status: () => api.get('/admin/ai/status'),
+  suggest: (payload) => api.post('/admin/ai/suggest', payload),
+  suggestForLink: (payload) => api.post('/admin/ai/suggest-for-link', payload),
+}
+
 export default api

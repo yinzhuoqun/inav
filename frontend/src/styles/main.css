@@ -245,6 +245,25 @@ select {
   }
 }
 
+/* Dialogs declare fixed pixel widths; clamp them on small screens so nothing
+   ever renders off-canvas. */
+@media (max-width: 640px) {
+  .el-dialog {
+    width: 94% !important;
+    max-width: 94%;
+    margin-top: 6vh !important;
+  }
+  .el-dialog__body {
+    padding: 16px;
+  }
+  .el-dialog__header {
+    padding: 16px 16px 0;
+  }
+  .el-dialog__footer {
+    padding: 0 16px 16px;
+  }
+}
+
 /* Accessibility: visible keyboard focus without affecting mouse users */
 a:focus-visible,
 button:focus-visible,

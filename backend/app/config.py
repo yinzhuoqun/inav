@@ -49,6 +49,15 @@ DEFAULTS: dict[str, Any] = {
         "nickname": "管理员",
         "email": "",
     },
+    "ai": {
+        "enabled": False,
+        "base_url": "https://api.deepseek.com/v1",
+        "api_key": "",
+        "model": "deepseek-chat",
+        "timeout": 60,
+        "batch_size": 15,
+        "send_private_links": False,
+    },
     "seed_demo": True,
 }
 
@@ -108,6 +117,23 @@ class Settings:
         if env_admin_nickname:
             self.raw["admin"]["nickname"] = env_admin_nickname
 
+        # AI overrides: keep the key out of files in container deployments.
+        if os.environ.get("INAV_AI_ENABLED"):
+            self.raw["ai"]["enabled"] = os.environ["INAV_AI_ENABLED"].strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }
+        for env_name, key in (
+            ("INAV_AI_BASE_URL", "base_url"),
+            ("INAV_AI_API_KEY", "api_key"),
+            ("INAV_AI_MODEL", "model"),
+        ):
+            value = os.environ.get(env_name)
+            if value:
+                self.raw["ai"][key] = value
+
         self.project_root = PROJECT_ROOT
         self.data_dir = PROJECT_ROOT / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -144,6 +170,10 @@ class Settings:
     @property
     def admin(self) -> dict[str, Any]:
         return self.raw["admin"]
+
+    @property
+    def ai(self) -> dict[str, Any]:
+        return self.raw.get("ai", {})
 
     @property
     def seed_demo(self) -> bool:

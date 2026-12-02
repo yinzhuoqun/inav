@@ -344,6 +344,23 @@ def main() -> None:
     r = client.delete(f"/api/admin/links/{quick_link_id}", headers=auth)
     check(r.status_code == 200, "cleanup quick-add bookmark")
 
+    # -- AI (disabled by default) -------------------------------------------
+    r = client.get("/api/admin/ai/status", headers=auth)
+    check(r.status_code == 200 and "configured" in r.json(), "AI status endpoint")
+    if not r.json()["configured"]:
+        r = client.post(
+            "/api/admin/ai/suggest", headers=auth, json={"link_ids": []}
+        )
+        check(r.status_code == 400, "AI suggest blocked when not configured")
+        r = client.post(
+            "/api/admin/ai/suggest-for-link",
+            headers=auth,
+            json={"url": "https://example.com"},
+        )
+        check(r.status_code == 400, "AI single suggest blocked when not configured")
+    else:
+        print("  --  AI 已配置，跳过未配置场景检查")
+
     # -- settings -----------------------------------------------------------
     r = client.get("/api/admin/settings", headers=auth)
     check(r.status_code == 200, "read settings")

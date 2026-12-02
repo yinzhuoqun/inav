@@ -55,3 +55,19 @@ admin:
 #  Set to false if you want a completely blank site.
 # ------------------------------------------------------------
 seed_demo: true
+
+# ------------------------------------------------------------
+#  AI 自动归类（可选，默认关闭）
+#  兼容 OpenAI Chat Completions 协议，可接 DeepSeek / 通义 / Kimi /
+#  本地 Ollama（base_url 指向 http://127.0.0.1:11434/v1，api_key 随便填）。
+#  只有 enabled: true 且填写了 api_key，后台才会出现「AI 智能归类」入口。
+# ------------------------------------------------------------
+ai:
+  enabled: false
+  base_url: "https://api.deepseek.com/v1"
+  api_key: ""
+  model: "deepseek-chat"
+  timeout: 60
+  batch_size: 15
+  # 是否允许把私密书签发给 AI。默认 false 更安全（URL 可能含内网地址或 token）
+  send_private_links: false

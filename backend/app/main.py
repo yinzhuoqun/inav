@@ -20,6 +20,7 @@ from .routers import (
     admin_settings,
     admin_transfer,
     admin_users,
+    ai,
     auth,
     public,
     quick_add,
@@ -75,6 +76,7 @@ app.include_router(admin_links.router)
 app.include_router(admin_users.router)
 app.include_router(admin_settings.router)
 app.include_router(admin_transfer.router)
+app.include_router(ai.router)
 
 
 @app.get("/api/health", tags=["meta"])
