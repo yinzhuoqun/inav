@@ -312,6 +312,11 @@ def main() -> None:
         "quick-add creates bookmark",
         r.text[:300],
     )
+    check("ai_used" in r.json(), "quick-add reports ai_used")
+    check(
+        r.json().get("ai_used") in {True, False},
+        "quick-add ai_used is boolean",
+    )
     quick_link_id = r.json()["id"]
 
     r = client.post(

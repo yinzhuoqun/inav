@@ -109,9 +109,10 @@ def _endpoint() -> str:
     return f"{base}/chat/completions"
 
 
-def _chat(messages: list[dict[str, str]]) -> str:
+def _chat(messages: list[dict[str, str]], timeout: float | None = None) -> str:
     cfg = _ai_config()
-    timeout = float(cfg.get("timeout") or 60)
+    if timeout is None:
+        timeout = float(cfg.get("timeout") or 60)
     payload: dict[str, Any] = {
         "model": str(cfg.get("model")),
         "messages": messages,
@@ -183,6 +184,7 @@ def _ask_for_categories(
     categories: list[Category],
     names: dict[int, str],
     items: list[dict[str, Any]],
+    timeout: float | None = None,
 ) -> dict[int, dict[str, Any]]:
     """Return {index: {category_id, confidence, reason}} for the given items."""
     if not categories:
@@ -215,7 +217,8 @@ def _ask_for_categories(
         [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
-        ]
+        ],
+        timeout=timeout,
     )
     data = _parse_json(content)
     raw_items = data.get("items")
@@ -420,3 +423,48 @@ def suggest_for_link(
         "confidence": picked["confidence"],
         "reason": picked["reason"],
     }
+
+
+def try_suggest_category(
+    db: Session,
+    title: str,
+    url: str,
+    description: str = "",
+    timeout: float = 8.0,
+) -> dict[str, Any] | None:
+    """Best-effort suggestion for background callers (e.g. quick add).
+
+    Never raises: returns ``None`` when AI is disabled, misconfigured, slow or
+    returns something unusable, so the caller can fall back to its default.
+    """
+    if _configuration_error():
+        return None
+    try:
+        categories, names = _load_categories(db)
+        if not categories:
+            return None
+        answer = _ask_for_categories(
+            categories,
+            names,
+            [
+                {
+                    "index": 1,
+                    "title": title,
+                    "url": url,
+                    "description": description,
+                }
+            ],
+            timeout=timeout,
+        )
+        picked = answer.get(1)
+        if not picked:
+            return None
+        return {
+            "category_id": picked["category_id"],
+            "category_name": names.get(picked["category_id"], ""),
+            "confidence": picked["confidence"],
+            "reason": picked["reason"],
+        }
+    except Exception:  # noqa: BLE001 - genuinely best effort
+        logger.warning("AI quick categorization failed, falling back", exc_info=True)
+        return None

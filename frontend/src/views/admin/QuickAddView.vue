@@ -121,6 +121,22 @@
           <p class="block-tip category-tip">
             不选择时，会自动使用权重最高的一个一级分类；如果还没有分类，会创建一个「未分类」。
           </p>
+
+          <div class="ai-switch">
+            <div class="ai-switch-text">
+              <strong>
+                <i class="fa-solid fa-wand-magic-sparkles" /> 使用 AI 自动归类
+              </strong>
+              <span v-if="aiStatus.configured">
+                添加时让模型推荐分类，失败或超时会自动回落到上面的默认分类。
+              </span>
+              <span v-else class="ai-off">
+                未配置 AI{{ aiStatus.message ? `：${aiStatus.message}` : '' }}，此项不生效。
+              </span>
+            </div>
+            <el-switch v-model="quickAddAi" :disabled="!aiStatus.configured" />
+          </div>
+
           <el-button
             type="primary"
             round
@@ -128,7 +144,7 @@
             :loading="savingCategory"
             @click="saveDefaultCategory"
           >
-            保存默认分类
+            保存设置
           </el-button>
 
           <div class="token-info">
@@ -186,7 +202,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { categoryApi, quickAddApi, settingApi, errorMessage } from '@/api'
+import { aiApi, categoryApi, quickAddApi, settingApi, errorMessage } from '@/api'
 import { formatDate } from '@/utils/format'
 
 const loading = ref(true)
@@ -196,6 +212,8 @@ const tokenInfo = ref(null)
 const showToken = ref(false)
 const categories = ref([])
 const defaultCategoryId = ref(null)
+const quickAddAi = ref(true)
+const aiStatus = ref({ configured: false, message: '' })
 
 const flatCategories = computed(() => {
   const result = []
@@ -234,16 +252,32 @@ const bookmarklet = computed(() => {
 async function load() {
   loading.value = true
   try {
-    const [tokenRes, categoryRes, settingRes] = await Promise.all([
+    const [tokenRes, categoryRes, settingRes, aiRes] = await Promise.allSettled([
       quickAddApi.token(),
       categoryApi.list(),
       settingApi.get(),
+      aiApi.status(),
     ])
-    tokenInfo.value = tokenRes.data
-    token.value = tokenRes.data.token
-    categories.value = categoryRes.data.items || []
-    const saved = settingRes.data.values?.quick_add_category_id
-    defaultCategoryId.value = saved ? Number(saved) : null
+    if (tokenRes.status === 'fulfilled') {
+      tokenInfo.value = tokenRes.value.data
+      token.value = tokenRes.value.data.token
+    }
+    if (categoryRes.status === 'fulfilled') {
+      categories.value = categoryRes.value.data.items || []
+    }
+    if (aiRes.status === 'fulfilled') {
+      aiStatus.value = aiRes.value.data
+    }
+    if (settingRes.status === 'fulfilled') {
+      const values = settingRes.value.data.values || {}
+      defaultCategoryId.value = values.quick_add_category_id
+        ? Number(values.quick_add_category_id)
+        : null
+      quickAddAi.value = String(values.quick_add_ai ?? 'true').toLowerCase() !== 'false'
+    }
+    if (tokenRes.status === 'rejected') {
+      throw tokenRes.reason
+    }
   } catch (err) {
     ElMessage.error(errorMessage(err, '加载快速添加配置失败'))
   } finally {
@@ -278,8 +312,9 @@ async function saveDefaultCategory() {
   try {
     await settingApi.update({
       quick_add_category_id: defaultCategoryId.value ? String(defaultCategoryId.value) : '',
+      quick_add_ai: quickAddAi.value ? 'true' : 'false',
     })
-    ElMessage.success('默认分类已保存')
+    ElMessage.success('设置已保存')
   } catch (err) {
     ElMessage.error(errorMessage(err, '保存失败'))
   } finally {
@@ -617,6 +652,39 @@ onMounted(load)
 }
 .category-tip {
   margin-bottom: 14px;
+}
+.ai-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+}
+.ai-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ai-switch-text strong {
+  font-size: 11.5px;
+  color: #334155;
+}
+.ai-switch-text strong i {
+  color: var(--accent);
+  margin-right: 3px;
+}
+.ai-switch-text span {
+  font-size: 10px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+.ai-switch-text .ai-off {
+  color: #b45309;
 }
 .save-category {
   width: 100%;

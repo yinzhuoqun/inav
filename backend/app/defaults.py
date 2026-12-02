@@ -21,6 +21,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "show_stats": "true",
     "home_title": "我的书签，一处部署，随处访问",
     "quick_add_category_id": "",
+    "quick_add_ai": "true",
 }
 
 PUBLIC_SETTING_KEYS: tuple[str, ...] = tuple(DEFAULT_SETTINGS.keys())

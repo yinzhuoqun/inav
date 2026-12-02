@@ -11,15 +11,19 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
 from ..deps import require_admin
 from ..models import ApiToken, Category, Link, Setting, User
 from ..schemas import QuickAddIn
 from ..security import generate_api_token
+from . import ai as ai_service
 
 logger = logging.getLogger("inav.quick_add")
 
 router = APIRouter(tags=["quick-add"])
+
+QUICK_ADD_AI_TIMEOUT = 8.0
 
 QUICK_ADD_HTML = """<!DOCTYPE html>
 <html lang="zh-CN">
@@ -62,6 +66,9 @@ p{margin:0;font-size:12.5px;line-height:1.7;color:#64748b}
   border:1px solid #eef2f7;text-align:left}
 .meta strong{display:block;font-size:12.5px;color:#334155;line-height:1.5;word-break:break-all}
 .meta span{display:block;margin-top:4px;font-size:10.5px;color:#94a3b8}
+.meta .ai-badge{display:inline-flex;align-items:center;gap:4px;margin-top:7px;
+  font-size:9.5px;font-weight:600;color:#0369a1;background:#e0f2fe;
+  border-radius:99px;padding:2px 8px}
 .actions{display:flex;justify-content:center;gap:8px;margin-top:17px}
 .actions button,.actions a{appearance:none;border:0;border-radius:10px;padding:9px 15px;
   font-family:inherit;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}
@@ -91,6 +98,7 @@ p{margin:0;font-size:12.5px;line-height:1.7;color:#64748b}
     <div class="meta">
       <strong id="result-title"></strong>
       <span id="result-category"></span>
+      <span id="result-ai" class="ai-badge" hidden></span>
     </div>
     <div class="actions">
       <button type="button" onclick="window.close()">关闭</button>
@@ -152,6 +160,13 @@ p{margin:0;font-size:12.5px;line-height:1.7;color:#64748b}
       document.getElementById('success-msg').textContent = data.message || '';
       document.getElementById('result-title').textContent = data.title || title || url;
       document.getElementById('result-category').textContent = data.category ? '分类：' + data.category : '';
+      var aiBadge = document.getElementById('result-ai');
+      if (data.ai_used) {
+        aiBadge.hidden = false;
+        aiBadge.textContent = '✦ AI 自动归类 · 置信度 ' + Math.round((data.ai_confidence || 0) * 100) + '%';
+      } else {
+        aiBadge.hidden = true;
+      }
       document.getElementById('open-link').href = data.url || url;
     } catch (err) {
       if (requestId !== running) return;
@@ -222,6 +237,34 @@ def rotate_quick_add_token(
     db.commit()
     db.refresh(token)
     return _serialize_token(token)
+
+
+def _try_ai_category(
+    db: Session,
+    title: str,
+    url: str,
+    fallback: Category,
+) -> dict | None:
+    """Suggest a category for a freshly added bookmark.
+
+    Returns ``None`` when AI is disabled, switched off for quick add, the
+    fallback category is private and private links must not leave the server,
+    or the model call fails/slow. Callers then keep their default category.
+    """
+    setting = db.get(Setting, "quick_add_ai")
+    if setting is not None and str(setting.value).strip().lower() in {"false", "0", "off"}:
+        return None
+    if fallback.is_private and not bool(settings.ai.get("send_private_links")):
+        return None
+    suggestion = ai_service.try_suggest_category(
+        db,
+        title=title,
+        url=url,
+        timeout=QUICK_ADD_AI_TIMEOUT,
+    )
+    if not suggestion:
+        return None
+    return suggestion
 
 
 def _resolve_category(db: Session, requested_id: int | None) -> Category:
@@ -300,10 +343,17 @@ def quick_add(payload: QuickAddIn, db: Session = Depends(get_db)):
             "url": existing.url,
             "category": category.name if category else "未分类",
             "category_id": existing.category_id,
+            "ai_used": False,
             "message": "该网址已经在你的书签中，未重复添加。",
         }
 
     category = _resolve_category(db, payload.category_id)
+    ai_suggestion = _try_ai_category(db, title, url, category)
+    if ai_suggestion and ai_suggestion.get("category_id"):
+        suggested = db.get(Category, ai_suggestion["category_id"])
+        if suggested:
+            category = suggested
+
     link = Link(
         category_id=category.id,
         title=title,
@@ -326,6 +376,9 @@ def quick_add(payload: QuickAddIn, db: Session = Depends(get_db)):
         "url": link.url,
         "category": category.name,
         "category_id": category.id,
+        "ai_used": bool(ai_suggestion),
+        "ai_confidence": ai_suggestion.get("confidence") if ai_suggestion else None,
+        "ai_reason": ai_suggestion.get("reason") if ai_suggestion else "",
         "message": "已保存到你的书签库。",
     }
 
