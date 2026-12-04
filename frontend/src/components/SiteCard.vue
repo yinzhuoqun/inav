@@ -10,7 +10,7 @@
     <span v-if="link.is_private" class="private-dot" title="私密链接">
       <i class="fa-solid fa-lock" />
     </span>
-    <FaviconImg :link="link" :size="34" />
+    <FaviconImg :link="link" :size="30" />
     <span class="card-body">
       <span class="card-title">
         {{ link.title }}
@@ -37,11 +37,10 @@ defineEmits(['open'])
 .site-card {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 12px 13px;
-  min-height: 62px;
-  border-radius: 13px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
   background: #f6f8fb;
   border: 1px solid transparent;
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease,
@@ -87,11 +86,10 @@ defineEmits(['open'])
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 1px;
+  gap: 1px;
 }
 .card-title {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #1e293b;
   line-height: 1.35;
@@ -112,9 +110,9 @@ defineEmits(['open'])
   color: #fde68a;
 }
 .card-desc {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #8a97a8;
-  line-height: 1.45;
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -122,7 +120,7 @@ defineEmits(['open'])
   transition: color 0.2s ease, opacity 0.2s ease;
 }
 .card-host {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #a3aebd;
   white-space: nowrap;
   overflow: hidden;

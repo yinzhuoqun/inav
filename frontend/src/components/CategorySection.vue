@@ -1,7 +1,7 @@
 <template>
   <section :id="`category-${category.id}`" class="category-section">
     <header class="section-head">
-      <CategoryIcon :icon="category.icon" :size="42" />
+      <CategoryIcon :icon="category.icon" :size="30" />
       <div class="section-title">
         <div class="title-line">
           <h2>{{ category.name }}</h2>
@@ -9,8 +9,8 @@
           <span v-if="category.is_private" class="private-chip">
             <i class="fa-solid fa-lock" /> 私密
           </span>
+          <p v-if="category.description">{{ category.description }}</p>
         </div>
-        <p v-if="category.description">{{ category.description }}</p>
       </div>
       <a class="section-link" href="#top" @click.prevent="$emit('backTop')">
         <i class="fa-solid fa-arrow-up" />
@@ -79,15 +79,15 @@ const visibleChildren = computed(() =>
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 20px;
-  padding: 22px 24px 18px;
+  padding: 16px 20px 14px;
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.035);
-  scroll-margin-top: 22px;
+  scroll-margin-top: 16px;
 }
 .section-head {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 16px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 .section-title {
   flex: 1;
@@ -97,15 +97,15 @@ const visibleChildren = computed(() =>
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  min-height: 30px;
+  min-width: 0;
 }
 h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.2px;
   color: #0f172a;
+  white-space: nowrap;
 }
 .count-chip {
   font-size: 10px;
@@ -114,6 +114,7 @@ h2 {
   padding: 2px 8px;
   border-radius: 99px;
   font-weight: 500;
+  flex: none;
 }
 .private-chip {
   font-size: 10px;
@@ -124,11 +125,14 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex: none;
 }
 .section-title p {
-  margin: 3px 0 0;
-  font-size: 12px;
-  color: #94a3b8;
+  margin: 0 0 0 2px;
+  font-size: 11.5px;
+  color: #a3aebd;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -155,16 +159,16 @@ h2 {
   gap: 10px;
 }
 .sub-block {
-  margin-top: 18px;
-  padding-top: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px dashed #e8eef6;
-  scroll-margin-top: 22px;
+  scroll-margin-top: 16px;
 }
 .sub-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .sub-head h3 {
   margin: 0;
@@ -209,12 +213,15 @@ h2 {
 }
 @media (max-width: 720px) {
   .category-section {
-    padding: 18px 16px 14px;
+    padding: 14px 14px 12px;
     border-radius: 17px;
   }
   .card-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px;
+  }
+  .section-title p {
+    display: none;
   }
   .section-link {
     display: none;

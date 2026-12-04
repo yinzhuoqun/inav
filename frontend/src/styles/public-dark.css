@@ -149,7 +149,8 @@ html.public-dark ::-webkit-scrollbar-thumb:hover {
 /* Mobile top bar */
 .home.dark .mobile-bar {
   background: rgba(10, 16, 28, 0.84);
-  border-bottom-color: #1e293b;
+  border-color: #1e293b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 }
 .home.dark .mobile-menu,
 .home.dark .mobile-user {

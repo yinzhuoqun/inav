@@ -820,13 +820,16 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 10px;
     height: 54px;
+    padding: 0 12px;
     margin-bottom: 12px;
     position: sticky;
     top: 0;
     z-index: 25;
-    background: rgba(242, 246, 251, 0.86);
+    background: rgba(255, 255, 255, 0.86);
     backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
   }
   .mobile-menu,
   .mobile-user {
