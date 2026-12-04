@@ -32,11 +32,11 @@ Wants=network-online.target
 [Service]
 Type=simple
 # TODO: deployment user/group (e.g. "inav"); must be able to write <APP_DIR>/data
-User=<RUN_USER>
-Group=<RUN_GROUP>
+User=root
+Group=root
 
 # TODO: absolute path to the project root (contains run.py and config.yaml)
-WorkingDirectory=<APP_DIR>
+WorkingDirectory=/opt/i-nav/
 
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
@@ -47,7 +47,7 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 # EnvironmentFile=-/etc/inav/inav.env
 
 # TODO: replace <APP_DIR> with the real absolute path
-ExecStart="<APP_DIR>/.venv/bin/python" "<APP_DIR>/run.py"
+ExecStart="/opt/i-nav/.venv/bin/python" "/opt/i-nav/run.py"
 
 Restart=on-failure
 RestartSec=5
@@ -64,7 +64,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 # The app only needs to write the SQLite database / WAL / favicon data below.
-ReadWritePaths=<APP_DIR>/data
+ReadWritePaths=/opt/i-nav/data
 # If SQLite (database.sqlite.path) is configured outside <APP_DIR>/data,
 # add its parent directory to ReadWritePaths as well.
 # If <APP_DIR> lives under /home, uncomment the next line and set it to false.
