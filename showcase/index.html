@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="iNav，把常用网站收进一个清爽、快速、真正属于你的导航页。搜索、分类、抵达，一步到位。">
+  <meta name="theme-color" content="#f3f0e8">
+  <title>iNav — 让每一次出发，都有迹可循</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+  <script>
+    try {
+      const saved = localStorage.getItem('inav-showcase-theme');
+      if (saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    } catch (_) {}
+  </script>
+  <style>
+    :root {
+      --paper: #f3f0e8;
+      --paper-2: #e9e5da;
+      --card: #faf8f2;
+      --ink: #172033;
+      --muted: #6f726f;
+      --line: rgba(23, 32, 51, .14);
+      --blue: #3150e8;
+      --blue-dark: #233bb0;
+      --acid: #d8fa75;
+      --white: #fff;
+      --shadow: 0 26px 70px rgba(23, 32, 51, .13);
+      --radius: 24px;
+    }
+
+    [data-theme="dark"] {
+      --paper: #121720;
+      --paper-2: #1b212c;
+      --card: #1a202a;
+      --ink: #f0eee5;
+      --muted: #a2a69f;
+      --line: rgba(240, 238, 229, .14);
+      --blue: #7088ff;
+      --blue-dark: #91a2ff;
+      --acid: #d8fa75;
+      --shadow: 0 26px 70px rgba(0, 0, 0, .28);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 78% 8%, color-mix(in srgb, var(--blue) 10%, transparent), transparent 28rem),
+        var(--paper);
+      font-family: 'Manrope', 'Noto Sans SC', sans-serif;
+      line-height: 1.6;
+      transition: background .25s, color .25s;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .26;
+      background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(to bottom, #000, transparent 70%);
+      z-index: -1;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+    ::selection { background: var(--acid); color: #172033; }
+    .skip-link { position: fixed; top: -60px; left: 16px; z-index: 100; padding: 10px 18px; background: var(--ink); color: var(--paper); border-radius: 10px; }
+    .skip-link:focus { top: 16px; }
+    .shell { width: min(1220px, calc(100% - 48px)); margin-inline: auto; }
+    .serif { font-family: 'Noto Serif SC', serif; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .eyebrow::before { content: ''; width: 8px; height: 8px; background: var(--blue); border-radius: 50%; box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 12%, transparent); }
+
+    .nav { height: 92px; display: flex; align-items: center; justify-content: space-between; position: relative; z-index: 20; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; letter-spacing: -.06em; }
+    .brand-mark { width: 39px; height: 39px; display: grid; place-items: center; background: var(--ink); color: var(--paper); border-radius: 11px; transform: rotate(-5deg); }
+    .brand-mark svg { width: 21px; height: 21px; }
+    .brand-dot { color: var(--blue); }
+    .nav-links { display: flex; align-items: center; gap: 34px; font-size: 14px; font-weight: 600; }
+    .nav-links > a:not(.nav-cta) { position: relative; color: var(--muted); }
+    .nav-links > a:not(.nav-cta)::after { content: ''; position: absolute; left: 0; right: 100%; bottom: -5px; height: 2px; background: var(--blue); transition: right .2s; }
+    .nav-links > a:hover::after { right: 0; }
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+    .theme-toggle { width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: transparent; display: grid; place-items: center; cursor: pointer; transition: transform .2s, background .2s; }
+    .theme-toggle:hover { transform: rotate(10deg); background: var(--paper-2); }
+    .theme-toggle svg { width: 18px; height: 18px; }
+    .sun-icon { display: none; }
+    [data-theme="dark"] .sun-icon { display: block; }
+    [data-theme="dark"] .moon-icon { display: none; }
+    .nav-cta { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--ink); color: var(--paper); border-radius: 99px; transition: transform .2s; }
+    .nav-cta:hover { transform: translateY(-2px); }
+
+    .hero { min-height: 660px; display: grid; grid-template-columns: 1.03fr .97fr; gap: 64px; align-items: center; padding: 64px 0 104px; }
+    .hero-copy { position: relative; z-index: 2; }
+    .hero h1 { font-family: 'Noto Serif SC', serif; font-size: clamp(48px, 5.7vw, 78px); font-weight: 900; line-height: 1.18; letter-spacing: -.065em; margin: 24px 0 28px; }
+    .hero h1 .accent { display: inline-block; position: relative; color: var(--blue); white-space: nowrap; }
+    .hero h1 .accent::after { content: ''; position: absolute; left: 2%; right: -2%; bottom: -5px; height: 12px; background: var(--acid); z-index: -1; transform: rotate(-1.5deg); border-radius: 50%; }
+    .hero-description { max-width: 520px; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.9; }
+    .hero-buttons { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 38px; }
+    .button { min-height: 54px; display: inline-flex; align-items: center; justify-content: center; gap: 16px; padding: 10px 12px 10px 24px; border: 1px solid var(--ink); border-radius: 99px; font-size: 14px; font-weight: 700; transition: transform .2s, box-shadow .2s, background .2s; }
+    .button:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(23, 32, 51, .12); }
+    .button-primary { background: var(--ink); color: var(--paper); }
+    .button-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--acid); color: #172033; }
+    .button-icon svg { width: 16px; }
+    .button-secondary { background: transparent; padding-right: 24px; }
+    .hero-note { display: flex; align-items: center; gap: 10px; margin-top: 24px; font-size: 12px; color: var(--muted); }
+    .hero-note svg { width: 16px; color: var(--blue); }
+
+    .hero-visual { position: relative; perspective: 1000px; }
+    .orbit { position: absolute; width: 460px; height: 460px; border: 1px solid var(--line); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    .orbit::before, .orbit::after { content: ''; position: absolute; border-radius: 50%; background: var(--blue); }
+    .orbit::before { width: 12px; height: 12px; left: 46px; top: 58px; }
+    .orbit::after { width: 8px; height: 8px; right: 22px; bottom: 100px; background: var(--acid); }
+    .browser { position: relative; z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: 21px; box-shadow: var(--shadow); overflow: hidden; transform: rotate(2.5deg); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+    .hero-visual:hover .browser { transform: rotate(0deg) translateY(-7px); }
+    .browser-top { height: 46px; display: flex; align-items: center; gap: 7px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+    .browser-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+    .browser-dot:first-child { background: #ff806d; }
+    .browser-dot:nth-child(2) { background: #f2c94c; }
+    .browser-dot:nth-child(3) { background: #79c887; }
+    .browser-address { margin-left: 8px; flex: 1; max-width: 190px; height: 22px; display: flex; align-items: center; padding: 0 10px; border-radius: 6px; background: var(--paper-2); color: var(--muted); font-size: 9px; }
+    .browser-body { display: grid; grid-template-columns: 105px 1fr; min-height: 350px; }
+    .mini-sidebar { padding: 18px 12px; background: var(--ink); color: var(--paper); }
+    .mini-logo { font-weight: 800; font-size: 16px; margin: 0 6px 24px; }
+    .mini-menu-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; margin: 4px 0; color: color-mix(in srgb, var(--paper) 58%, transparent); font-size: 9px; border-radius: 6px; }
+    .mini-menu-item.active { background: var(--blue); color: #fff; }
+    .mini-square { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 2px; }
+    .mini-content { padding: 20px 18px; }
+    .mini-greeting { font-family: 'Noto Serif SC', serif; font-weight: 700; font-size: 18px; margin: 0; }
+    .mini-date { font-size: 9px; color: var(--muted); margin: 3px 0 16px; }
+    .mini-search { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 9px; }
+    .mini-search svg { width: 11px; }
+    .mini-section-title { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; font-size: 10px; font-weight: 700; }
+    .mini-section-title span { color: var(--muted); font-size: 8px; font-weight: 500; }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mini-site { padding: 10px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); }
+    .mini-site-icon { display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 9px; background: var(--site-color, var(--blue)); color: #fff; border-radius: 7px; font-size: 10px; font-weight: 800; }
+    .mini-site strong { display: block; font-size: 9px; }
+    .mini-site small { display: block; color: var(--muted); font-size: 7px; margin-top: 2px; }
+    .float-card { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 14px 36px rgba(23, 32, 51, .12); font-size: 12px; font-weight: 700; animation: float 5s ease-in-out infinite; }
+    .float-card svg { width: 18px; color: var(--blue); }
+    .float-one { left: -34px; bottom: 48px; }
+    .float-two { right: -22px; top: 72px; animation-delay: -2.5s; }
+    .float-number { font-size: 21px; color: var(--blue); line-height: 1; }
+    @keyframes float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
+
+    .ticker { overflow: hidden; border-block: 1px solid var(--line); background: var(--acid); color: #172033; transform: rotate(-1deg) scale(1.02); }
+    .ticker-track { width: max-content; display: flex; gap: 36px; align-items: center; padding: 13px 0; animation: ticker 24s linear infinite; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+    .ticker-track span::after { content: '✦'; margin-left: 36px; }
+    @keyframes ticker { to { transform: translateX(-50%); } }
+
+    .section { padding: 124px 0; }
+    .section-heading { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 40px; margin-bottom: 54px; }
+    .section h2 { font-family: 'Noto Serif SC', serif; font-size: clamp(36px, 4vw, 54px); line-height: 1.3; letter-spacing: -.05em; margin: 18px 0 0; }
+    .section-intro { max-width: 430px; margin: 0 0 6px auto; color: var(--muted); font-size: 15px; line-height: 1.9; }
+    .features { display: grid; grid-template-columns: 1.15fr .85fr; gap: 20px; }
+    .feature { min-height: 330px; position: relative; overflow: hidden; padding: 34px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+    .feature-large { grid-row: span 2; min-height: 680px; background: var(--blue); color: #fff; }
+    .feature-number { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; opacity: .75; }
+    .feature h3 { font-family: 'Noto Serif SC', serif; font-size: 27px; line-height: 1.4; margin: 22px 0 12px; }
+    .feature p { max-width: 380px; color: var(--muted); font-size: 14px; margin: 0; }
+    .feature-large p { color: rgba(255,255,255,.7); }
+    .feature-search-art { position: absolute; left: 34px; right: 34px; bottom: 44px; }
+    .command-box { padding: 18px; background: #f8f6ef; color: #172033; border-radius: 16px; box-shadow: 0 22px 50px rgba(12, 24, 80, .28); transform: rotate(-2deg); }
+    .command-input { display: flex; align-items: center; gap: 10px; padding-bottom: 15px; border-bottom: 1px solid #ddd9cf; font-size: 13px; }
+    .command-input svg { width: 17px; color: #3150e8; }
+    .command-key { margin-left: auto; padding: 1px 7px; border: 1px solid #ccc8be; border-radius: 5px; color: #777; font-size: 10px; }
+    .command-result { display: flex; align-items: center; gap: 12px; padding: 12px 8px; margin-top: 6px; border-radius: 9px; font-size: 12px; }
+    .command-result.selected { background: #e8ebfb; }
+    .command-result .mini-site-icon { margin: 0; flex: 0 0 auto; }
+    .command-result small { display: block; color: #858585; }
+    .command-result kbd { margin-left: auto; font: 10px 'Manrope', sans-serif; color: #777; }
+    .feature-short { min-height: 330px; }
+    .category-pills { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 32px; }
+    .category-pills span { padding: 8px 13px; border: 1px solid var(--line); border-radius: 99px; font-size: 11px; }
+    .category-pills span:nth-child(2) { background: var(--acid); color: #172033; border-color: transparent; transform: rotate(3deg); }
+    .category-pills span:nth-child(4) { background: var(--ink); color: var(--paper); transform: rotate(-3deg); }
+    .theme-art { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+    .theme-swatch { width: 63px; height: 63px; border-radius: 18px; border: 1px solid var(--line); background: #f3f0e8; }
+    .theme-swatch:nth-child(2) { background: #172033; transform: translateY(-12px); }
+    .theme-swatch:nth-child(3) { background: #3150e8; }
+    .theme-swatch:nth-child(4) { background: #d8fa75; transform: translateY(-12px); }
+
+    .explore-section { width: min(1320px, calc(100% - 32px)); margin-inline: auto; padding: 74px max(24px, calc((100% - 1160px)/2)); background: var(--ink); color: var(--paper); border-radius: 34px; }
+    .explore-heading { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 40px; }
+    .explore-heading h2 { font-size: clamp(34px, 4vw, 52px); margin-top: 14px; }
+    .explore-heading .eyebrow::before { background: var(--acid); }
+    .explore-heading p { max-width: 360px; color: color-mix(in srgb, var(--paper) 62%, transparent); font-size: 14px; }
+    .navigation-app { background: var(--paper); color: var(--ink); border-radius: 20px; overflow: hidden; }
+    .navigation-tools { padding: 24px; border-bottom: 1px solid var(--line); }
+    .search-wrap { position: relative; }
+    .search-wrap > svg { position: absolute; left: 18px; top: 50%; width: 20px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search-input { width: 100%; height: 58px; padding: 0 90px 0 52px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 13px; outline: none; font-size: 15px; transition: border .2s, box-shadow .2s; }
+    .search-input:focus { border-color: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 12%, transparent); }
+    .search-input::placeholder { color: var(--muted); }
+    .search-hint { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 11px; pointer-events: none; }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
+    .filter { padding: 8px 15px; border: 1px solid var(--line); border-radius: 99px; background: transparent; font-size: 12px; cursor: pointer; transition: background .2s, color .2s, transform .2s; }
+    .filter:hover { transform: translateY(-2px); }
+    .filter.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .result-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+    .bookmark-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 24px; }
+    .bookmark-card { min-width: 0; position: relative; display: flex; gap: 14px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 15px; transition: transform .22s, border-color .22s, box-shadow .22s; }
+    .bookmark-card:hover { transform: translateY(-4px); border-color: var(--site-color); box-shadow: 0 12px 28px rgba(23, 32, 51, .09); }
+    .bookmark-logo { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--site-color); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: -.04em; }
+    .bookmark-info { min-width: 0; }
+    .bookmark-title { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+    .bookmark-title svg { width: 12px; opacity: 0; transform: translate(-3px, 3px); transition: opacity .2s, transform .2s; }
+    .bookmark-card:hover .bookmark-title svg { opacity: 1; transform: translate(0); }
+    .bookmark-description { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .bookmark-domain { display: block; margin-top: 8px; color: var(--muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty { grid-column: 1 / -1; padding: 64px 20px; text-align: center; }
+    .empty-icon { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 16px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
+    .empty-icon svg { width: 22px; }
+    .empty h3 { margin: 0 0 6px; font-family: 'Noto Serif SC', serif; }
+    .empty p { margin: 0; color: var(--muted); font-size: 13px; }
+    .explore-footnote { margin: 22px 0 0; text-align: center; color: color-mix(in srgb, var(--paper) 48%, transparent); font-size: 11px; }
+
+    .closing { padding: 130px 0 90px; text-align: center; }
+    .closing-mark { display: inline-grid; place-items: center; width: 58px; height: 58px; background: var(--blue); color: #fff; border-radius: 17px; transform: rotate(-7deg); box-shadow: 12px 12px 0 var(--acid); }
+    .closing-mark svg { width: 28px; }
+    .closing h2 { max-width: 760px; margin: 36px auto 20px; font-size: clamp(40px, 5.5vw, 68px); }
+    .closing p { max-width: 520px; margin: 0 auto 34px; color: var(--muted); }
+    .footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 28px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .footer .brand { color: var(--ink); font-size: 19px; }
+    .footer .brand-mark { width: 31px; height: 31px; border-radius: 9px; }
+    .footer .brand-mark svg { width: 16px; }
+    .footer-links { display: flex; gap: 24px; }
+    .footer-links a:hover { color: var(--blue); }
+
+    .reveal { animation: reveal .7s both; }
+    .hero-copy .reveal:nth-child(2) { animation-delay: .08s; }
+    .hero-copy .reveal:nth-child(3) { animation-delay: .16s; }
+    .hero-copy .reveal:nth-child(4) { animation-delay: .24s; }
+    .hero-copy .reveal:nth-child(5) { animation-delay: .32s; }
+    .hero-visual { animation: visual-in .9s .15s both; }
+    @keyframes reveal { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes visual-in { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    @media (max-width: 1050px) {
+      .hero { gap: 32px; }
+      .hero h1 { font-size: 56px; }
+      .float-two { right: -8px; }
+      .bookmark-grid { grid-template-columns: repeat(2, 1fr); }
+      .explore-heading { align-items: start; }
+    }
+    @media (max-width: 820px) {
+      .nav-links { display: none; }
+      .hero { grid-template-columns: 1fr; padding-top: 46px; }
+      .hero-copy { text-align: center; }
+      .hero-description { margin-inline: auto; }
+      .hero-buttons, .hero-note { justify-content: center; }
+      .hero-visual { width: min(540px, 90%); margin: 24px auto 0; }
+      .section-heading { grid-template-columns: 1fr; }
+      .section-intro { margin-left: 0; }
+      .features { grid-template-columns: 1fr; }
+      .feature-large { grid-row: auto; min-height: 620px; }
+      .explore-heading { display: block; }
+      .explore-heading p { margin-top: 16px; }
+    }
+    @media (max-width: 580px) {
+      .shell { width: min(100% - 32px, 1220px); }
+      .nav { height: 76px; }
+      .brand { font-size: 22px; }
+      .nav-cta { display: none; }
+      .hero { padding: 44px 0 82px; }
+      .hero h1 { font-size: clamp(43px, 13vw, 58px); }
+      .hero-description { font-size: 15px; }
+      .button { min-height: 50px; }
+      .hero-visual { width: 100%; }
+      .browser-body { grid-template-columns: 80px 1fr; min-height: 310px; }
+      .mini-sidebar { padding-inline: 8px; }
+      .mini-content { padding: 16px 12px; }
+      .mini-grid { grid-template-columns: repeat(2, 1fr); }
+      .mini-site:nth-child(n+5) { display: none; }
+      .float-card { padding: 10px 12px; }
+      .float-one { left: -6px; bottom: -28px; }
+      .float-two { right: -4px; top: -22px; }
+      .section { padding: 90px 0; }
+      .section-heading { margin-bottom: 34px; }
+      .feature { padding: 26px; }
+      .feature-search-art { left: 24px; right: 24px; }
+      .command-result kbd { display: none; }
+      .explore-section { padding: 54px 14px; border-radius: 24px; }
+      .explore-heading { padding-inline: 10px; }
+      .navigation-tools, .bookmark-grid { padding: 16px; }
+      .bookmark-grid { grid-template-columns: 1fr; }
+      .result-count { width: 100%; margin: 4px 0 0; }
+      .search-hint { display: none; }
+      .search-input { padding-right: 18px; }
+      .closing { padding: 100px 0 64px; }
+      .footer { flex-direction: column; text-align: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="shell nav">
+    <a class="brand" href="#top" aria-label="iNav 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6"/></svg>
+      </span>
+      iNav<span class="brand-dot">.</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#features">产品理念</a>
+      <a href="#explore">精选导航</a>
+      <a href="#about">关于 iNav</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="theme-toggle" type="button" aria-label="切换深色模式" title="切换主题">
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+      <a class="nav-cta" href="#explore">开始探索 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="shell hero" id="top">
+      <div class="hero-copy">
+        <span class="eyebrow reveal">Your corner of the internet</span>
+        <h1 class="reveal">让每一次出发，<br>都有<span class="accent">迹可循。</span></h1>
+        <p class="hero-description reveal">把常用网站、灵感来源与实用工具收进一个清爽的导航页。少一点寻找，多一点抵达——你的互联网，本该井然有序。</p>
+        <div class="hero-buttons reveal">
+          <a class="button button-primary" href="#explore">立即体验 <span class="button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+          <a class="button button-secondary" href="#features">了解产品理念 <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-note reveal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+          无需注册 · 即开即用 · 支持深色模式
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="iNav 导航界面示意图">
+        <div class="orbit" aria-hidden="true"></div>
+        <div class="browser">
+          <div class="browser-top" aria-hidden="true">
+            <span class="browser-dot"></span><span class="browser-dot"></span><span class="browser-dot"></span>
+            <span class="browser-address">inav.local / my-space</span>
+          </div>
+          <div class="browser-body">
+            <aside class="mini-sidebar" aria-hidden="true">
+              <div class="mini-logo">iNav<span style="color:var(--acid)">.</span></div>
+              <div class="mini-menu-item active"><span class="mini-square"></span>全部书签</div>
+              <div class="mini-menu-item"><span class="mini-square"></span>开发工具</div>
+              <div class="mini-menu-item"><span class="mini-square"></span>设计灵感</div>
+              <div class="mini-menu-item"><span class="mini-square"></span>人工智能</div>
+              <div class="mini-menu-item"><span class="mini-square"></span>学习成长</div>
+            </aside>
+            <div class="mini-content" aria-hidden="true">
+              <p class="mini-greeting">今天，想去哪里？</p>
+              <p class="mini-date">把你的数字世界，安置妥当。</p>
+              <div class="mini-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>搜索书签或输入关键词…</div>
+              <div class="mini-section-title">常用站点 <span>6 个书签</span></div>
+              <div class="mini-grid">
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#171717">GH</span><strong>GitHub</strong><small>代码与协作</small></div>
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#42b883">V</span><strong>Vue.js</strong><small>渐进式框架</small></div>
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#f24e1e">F</span><strong>Figma</strong><small>设计与原型</small></div>
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#3150e8">M</span><strong>MDN</strong><small>Web 技术文档</small></div>
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#111">K</span><strong>Kimi</strong><small>AI 智能助手</small></div>
+                <div class="mini-site"><span class="mini-site-icon" style="--site-color:#e62b1e">T</span><strong>TED</strong><small>值得传播的想法</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="float-card float-one" aria-hidden="true"><span class="float-number">12</span><span>个精选站点<br><small style="color:var(--muted);font-weight:500">等待你的探索</small></span></div>
+        <div class="float-card float-two" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-2 8H4l7 12 2-8h7l-7-12Z"/></svg>快速，直达。</div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>LESS HUNTING</span><span>MORE FINDING</span><span>你的互联网 · 井然有序</span><span>LESS HUNTING</span><span>MORE FINDING</span><span>你的互联网 · 井然有序</span><span>LESS HUNTING</span><span>MORE FINDING</span><span>你的互联网 · 井然有序</span><span>LESS HUNTING</span><span>MORE FINDING</span><span>你的互联网 · 井然有序</span>
+      </div>
+    </div>
+
+    <section class="shell section" id="features">
+      <div class="section-heading">
+        <div><span class="eyebrow">Designed for clarity</span><h2>不是更多书签，<br>是更快抵达。</h2></div>
+        <p class="section-intro">iNav 把复杂留在背后，把清晰放在眼前。没有冗长的操作，也没有打扰你的噪音，只有恰到好处的秩序。</p>
+      </div>
+      <div class="features">
+        <article class="feature feature-large">
+          <span class="feature-number">01</span>
+          <h3>一个关键词，<br>唤醒整个收藏。</h3>
+          <p>标题、网址、描述同步检索。按下 / 开始输入，让目标网站自己浮现。</p>
+          <div class="feature-search-art" aria-hidden="true">
+            <div class="command-box">
+              <div class="command-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>设计灵感<span class="command-key">/</span></div>
+              <div class="command-result selected"><span class="mini-site-icon" style="--site-color:#f24e1e">F</span><span>Figma<small>协作式界面设计工具</small></span><kbd>↵</kbd></div>
+              <div class="command-result"><span class="mini-site-icon" style="--site-color:#000">Aw</span><span>Awwwards<small>发现数字设计的新可能</small></span><kbd>↵</kbd></div>
+              <div class="command-result"><span class="mini-site-icon" style="--site-color:#ef476f">C</span><span>Coolors<small>快速生成配色方案</small></span><kbd>↵</kbd></div>
+            </div>
+          </div>
+        </article>
+        <article class="feature feature-short">
+          <span class="feature-number">02</span>
+          <h3>分类，各就各位。</h3>
+          <p>按兴趣与工作场景整理，让每一块数字领地都清晰可辨。</p>
+          <div class="category-pills" aria-hidden="true"><span>全部</span><span>开发工具</span><span>设计灵感</span><span>人工智能</span><span>学习成长</span></div>
+        </article>
+        <article class="feature feature-short">
+          <span class="feature-number">03</span>
+          <h3>昼夜，都顺眼。</h3>
+          <p>明亮或深色，随时切换。你偏爱的阅读方式，会被温柔记住。</p>
+          <div class="theme-art" aria-hidden="true"><span class="theme-swatch"></span><span class="theme-swatch"></span><span class="theme-swatch"></span><span class="theme-swatch"></span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="explore-section" id="explore">
+      <div class="explore-heading">
+        <div><span class="eyebrow">A little inspiration</span><h2 class="serif">下一站，去哪里？</h2></div>
+        <p>从实用工具到灵感角落，我们为你准备了一份轻巧的互联网漫游清单。</p>
+      </div>
+      <div class="navigation-app">
+        <div class="navigation-tools">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <label class="skip-link" for="bookmark-search">搜索书签</label>
+            <input class="search-input" id="bookmark-search" type="search" placeholder="搜索名称、描述或网址…" autocomplete="off">
+            <span class="search-hint">按 / 搜索</span>
+          </div>
+          <div class="filters" role="group" aria-label="按分类筛选">
+            <button class="filter active" type="button" data-category="全部" aria-pressed="true">全部</button>
+            <button class="filter" type="button" data-category="开发" aria-pressed="false">开发工具</button>
+            <button class="filter" type="button" data-category="设计" aria-pressed="false">设计灵感</button>
+            <button class="filter" type="button" data-category="AI" aria-pressed="false">人工智能</button>
+            <button class="filter" type="button" data-category="学习" aria-pressed="false">学习成长</button>
+            <span class="result-count" id="result-count" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="bookmark-grid" id="bookmark-grid"></div>
+      </div>
+      <p class="explore-footnote">点击卡片将在新标签页打开对应网站 · 按 Esc 清空搜索</p>
+    </section>
+
+    <section class="shell closing" id="about">
+      <span class="closing-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6"/></svg></span>
+      <h2>收藏世界，<br>不必收藏混乱。</h2>
+      <p>从一枚书签开始，为自己搭建一个更安静、更高效的数字入口。</p>
+      <a class="button button-primary" href="#explore">找到下一个目的地 <span class="button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg></span>iNav<span class="brand-dot">.</span></a>
+    <span>© <span id="year"></span> iNav · 把喜欢的互联网，留在身边。</span>
+    <div class="footer-links"><a href="#features">理念</a><a href="#explore">导航</a><a href="#top">回到顶部 ↑</a></div>
+  </footer>
+
+  <script>
+    const bookmarks = [
+      { title: 'MDN Web Docs', description: '开放 Web 技术的权威文档与学习指南', domain: 'developer.mozilla.org', url: 'https://developer.mozilla.org/zh-CN/', category: '开发', mark: 'M', color: '#1b1b1b' },
+      { title: 'GitHub', description: '代码托管、开源协作与项目发现', domain: 'github.com', url: 'https://github.com/', category: '开发', mark: 'GH', color: '#24292f' },
+      { title: 'Vue.js', description: '易学易用、性能出色的渐进式前端框架', domain: 'vuejs.org', url: 'https://cn.vuejs.org/', category: '开发', mark: 'V', color: '#42b883' },
+      { title: 'Vite', description: '轻快的前端开发与构建工具', domain: 'vite.dev', url: 'https://vite.dev/', category: '开发', mark: 'Vi', color: '#8b5cf6' },
+      { title: 'Figma', description: '协作式界面设计、原型与白板工具', domain: 'figma.com', url: 'https://www.figma.com/', category: '设计', mark: 'F', color: '#f24e1e' },
+      { title: 'Awwwards', description: '发现数字设计与交互体验的新可能', domain: 'awwwards.com', url: 'https://www.awwwards.com/', category: '设计', mark: 'Aw', color: '#111111' },
+      { title: 'Coolors', description: '为下一个创意快速生成配色方案', domain: 'coolors.co', url: 'https://coolors.co/', category: '设计', mark: 'C', color: '#ef476f' },
+      { title: 'Kimi', description: '擅长长文本与深度思考的 AI 助手', domain: 'kimi.com', url: 'https://www.kimi.com/', category: 'AI', mark: 'K', color: '#3150e8' },
+      { title: 'DeepSeek', description: '探索推理、编程与通用 AI 能力', domain: 'deepseek.com', url: 'https://www.deepseek.com/', category: 'AI', mark: 'DS', color: '#4d6bfe' },
+      { title: 'Hugging Face', description: '开放模型、数据集与机器学习社区', domain: 'huggingface.co', url: 'https://huggingface.co/', category: 'AI', mark: 'HF', color: '#d69e00' },
+      { title: 'Coursera', description: '来自大学与企业的在线课程和专业证书', domain: 'coursera.org', url: 'https://www.coursera.org/', category: '学习', mark: 'Co', color: '#0056d2' },
+      { title: 'TED', description: '聆听值得传播的想法，拓宽认知边界', domain: 'ted.com', url: 'https://www.ted.com/', category: '学习', mark: 'T', color: '#e62b1e' }
+    ];
+
+    const grid = document.getElementById('bookmark-grid');
+    const search = document.getElementById('bookmark-search');
+    const count = document.getElementById('result-count');
+    const filters = [...document.querySelectorAll('.filter')];
+    let activeCategory = '全部';
+
+    function renderBookmarks() {
+      const keyword = search.value.trim().toLowerCase();
+      const results = bookmarks.filter(item => {
+        const inCategory = activeCategory === '全部' || item.category === activeCategory;
+        const haystack = `${item.title} ${item.description} ${item.domain} ${item.category}`.toLowerCase();
+        return inCategory && haystack.includes(keyword);
+      });
+
+      count.textContent = `找到 ${results.length} 个站点`;
+      grid.innerHTML = results.length ? results.map(item => `
+        <a class="bookmark-card" href="${item.url}" target="_blank" rel="noopener noreferrer" style="--site-color:${item.color}" aria-label="访问 ${item.title}（新标签页打开）">
+          <span class="bookmark-logo" aria-hidden="true">${item.mark}</span>
+          <span class="bookmark-info">
+            <span class="bookmark-title">${item.title}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></span>
+            <p class="bookmark-description">${item.description}</p>
+            <span class="bookmark-domain">${item.domain}</span>
+          </span>
+        </a>`).join('') : `
+        <div class="empty">
+          <span class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg></span>
+          <h3>这个角落暂时空空</h3>
+          <p>试试其他关键词，或者切换到「全部」看看。</p>
+        </div>`;
+    }
+
+    filters.forEach(button => button.addEventListener('click', () => {
+      activeCategory = button.dataset.category;
+      filters.forEach(item => {
+        const active = item === button;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', String(active));
+      });
+      renderBookmarks();
+    }));
+    search.addEventListener('input', renderBookmarks);
+    document.addEventListener('keydown', event => {
+      if (event.key === '/' && document.activeElement !== search) {
+        event.preventDefault();
+        search.focus();
+        search.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (event.key === 'Escape' && document.activeElement === search) {
+        search.value = '';
+        renderBookmarks();
+        search.blur();
+      }
+    });
+
+    const themeButton = document.querySelector('.theme-toggle');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    function updateThemeLabel() {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      themeButton.setAttribute('aria-label', dark ? '切换浅色模式' : '切换深色模式');
+      themeMeta.content = dark ? '#121720' : '#f3f0e8';
+    }
+    themeButton.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      if (dark) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = 'dark';
+      try { localStorage.setItem('inav-showcase-theme', dark ? 'light' : 'dark'); } catch (_) {}
+      updateThemeLabel();
+    });
+
+    document.getElementById('year').textContent = new Date().getFullYear();
+    updateThemeLabel();
+    renderBookmarks();
+  </script>
+</body>
+</html>
