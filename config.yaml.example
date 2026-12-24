@@ -71,3 +71,5 @@ ai:
   batch_size: 15
   # 是否允许把私密书签发给 AI。默认 false 更安全（URL 可能含内网地址或 token）
   send_private_links: false
+  # 是否启用「AI 精简标题」：仅当网页标题过长或包含分隔符（| - : 等）时调用 AI 生成短标题
+  shorten_titles: true

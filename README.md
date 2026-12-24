@@ -31,11 +31,12 @@
 ### 前台
 - 两级分类侧边栏，支持图标、权重排序与子分类展开
 - 左侧栏可收起为图标栏，收起状态会本地记忆
-- 支持深色 / 浅色模式，手动切换并本地记忆，首次访问跟随系统主题
+- 支持深色 / 浅色模式，手动切换并本地记忆，首次访问跟随系统主题，深色模式使用独立的悬停配色
 - 站内实时搜索（标题 / 网址 / 描述），回车调用百度 / 必应 / Google 等搜索引擎
 - 实时时钟、农历、星期与 Open-Meteo 天气卡片（无 Key，失败自动降级为站点数据）
 - 天气城市支持浏览器自动定位与城市搜索，自动填充经纬度
-- 书签卡片：自动获取 favicon、悬停动效、置顶标记、私密标记
+- 书签卡片：自动获取高清 favicon、悬停动效、自定义悬停提示浮层（标题 + 完整描述）、过长标题悬停自动滚动、置顶标记、私密标记
+- 管理员登录后可在首页右键编辑书签（复用后台编辑抽屉），并支持分类内拖拽调整顺序（搜索筛选时禁用）
 - 私密分类 / 私密链接仅登录管理员可见
 - 点击统计、访问统计、今日数据，点击后计数即时更新，切回页面自动同步
 - 完整移动端适配（抽屉菜单、响应式卡片）
@@ -45,11 +46,11 @@
 - 管理员登录（JWT + HttpOnly Cookie，PBKDF2 密码哈希）
 - 概览：书签 / 分类 / 点击 / 今日访问、7 天趋势图、分类分布、热门书签、最近添加
 - 分类管理：增删改查、父级分类、Font Awesome 图标选择、权重、私密
-- 链接管理：搜索筛选、分页、批量删除 / 移动 / 私密 / 置顶、URL 智能识别标题描述图标
+- 链接管理：搜索筛选、分页、批量删除 / 移动 / 私密 / 置顶、URL 智能识别标题描述图标（多尺寸高清图标 + 有效性校验，支持 AI 推断站点名与精简过长标题）
 - 用户管理：新增、编辑、禁用、重置密码、角色；保护最后一个管理员
 - 导入导出：Chrome / Edge 书签 HTML、iNav JSON、**OneNav JSON / HTML 迁移**；自动去重
-- 快速添加：生成浏览器 Bookmarklet，任意网页一键收藏到默认分类，配置 AI 后自动归类
-- AI 智能归类（可选）：接入 OpenAI 兼容模型，为书签批量推荐分类，确认后才写入
+- 快速添加：生成浏览器 Bookmarklet，任意网页一键收藏到默认分类，自动抓取图标并精简过长标题，配置 AI 后自动归类
+- AI 智能归类（可选）：接入 OpenAI 兼容模型，为书签批量推荐分类，确认后才写入；识别链接时可用 AI 推断站点名、精简过长或带分隔符的标题
 - 站点设置：站点信息、搜索引擎、主题色、头部风格、天气坐标、统计开关
 - 概览支持「清空统计」，重置访问 / 点击日志与点击量
 - 个人中心：资料修改、修改密码
@@ -92,6 +93,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+也可以使用 [uv](https://docs.astral.sh/uv/) 在 `backend` 目录创建虚拟环境（`start-backend.bat` 默认使用该环境）：
+
+```bash
+cd backend
+uv venv
+uv pip install -r ..\requirements.txt
+cd ..
+```
+
 > 如果 PowerShell 禁止执行激活脚本，可先执行
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`，或直接使用 `.venv\Scripts\python.exe`。
 
@@ -128,6 +138,8 @@ python run.py
 
 打开 <http://127.0.0.1:8000>，后台地址 <http://127.0.0.1:8000/admin/login>。
 
+> Windows 下可直接双击 `start-backend.bat`（使用 `backend\.venv`，需先按上面的 uv 步骤建好环境）和 `start-frontend.bat` 启动。
+
 **默认管理员**
 
 | 用户名 | 密码 |
@@ -143,7 +155,7 @@ python run.py
 # 终端 1：后端（8000）
 uvicorn backend.app.main:app --reload --port 8000
 
-# 终端 2：前端（5173，已配置 /api 代理到 8000）
+# 终端 2：前端（5173，已配置 /api 与 /quick-add 代理到 8000）
 cd frontend
 npm run dev
 ```
@@ -198,6 +210,7 @@ ai:
   timeout: 60            # 单次请求超时（秒）
   batch_size: 15         # 每次打包多少条书签
   send_private_links: false
+  shorten_titles: true   # 识别时对过长或带分隔符的标题用 AI 精简
 ```
 
 - 表结构在启动时由 SQLAlchemy 自动创建（`create_all`），无需手动执行 SQL。
@@ -300,7 +313,7 @@ OneNav 迁移建议：OneNav 后台「数据备份」导出 JSON → 在 iNav「
 1. 后台为管理员生成独立 token；
 2. Bookmarklet 打开 `/quick-add#token=...&url=...&title=...`，token 放在 URL hash 中，不进入服务端访问日志；
 3. 弹窗页面把 token、URL、标题以 JSON POST 到 `/api/quick-add`；
-4. 后端校验 token、URL 去重，按「快速添加」页设置的默认分类写入书签。
+4. 后端校验 token、URL 去重，按「快速添加」页设置的默认分类写入书签；标题过长或含分隔符时会复用同一 AI 精简逻辑，并尝试抓取站点图标。
 
 等价 JavaScript 代码（后台页面会自动生成并填入真实 token）：
 
@@ -350,6 +363,7 @@ ai:
   timeout: 60
   batch_size: 15
   send_private_links: false
+  shorten_titles: true     # 识别链接时用 AI 精简过长或带分隔符的标题
 ```
 
 兼容 **OpenAI Chat Completions 协议**，所以可以接：
@@ -376,11 +390,21 @@ ai:
 
 编辑单个链接时，「所属分类」右侧的 ✨ 按钮也可以直接让 AI 推荐一个分类。
 
+### 识别链接时的 AI 辅助
+
+点击「识别」抓取网页信息时，AI 还会做两件事：
+
+- **推断站点名**：页面拿不到标题（如站点 302 跳转到 JS 登录中转页、纯前端渲染）时，让模型根据网址给出常用站点名称与简短描述；
+- **精简标题**：页面标题超过 20 个字符，或包含 `|`、`-`、`:`、`»` 等分隔符时，让模型生成适合书签卡片显示的短标题；其余标题保持原样。
+
+AI 未配置、超时（标题精简 12 秒）或返回异常时会自动回落到原标题，不阻塞识别；结果只是预填，在保存前仍可手动修改。不需要标题精简时，把 `ai.shorten_titles` 设为 `false` 即可关闭（站点名推断不受影响）。
+
 ### 快速添加也会自动归类
 
 配置好 AI 后，浏览器书签工具同样会走一次分类推荐：
 
 - 添加成功时弹窗会显示 `✦ AI 自动归类 · 置信度 xx%`；
+- 同时复用识别逻辑：标题过长或带分隔符时调用 AI 精简（受 `ai.shorten_titles` 控制），并尝试抓取站点图标保存；
 - 预测失败、超时（默认 8 秒）或未配置 AI 时，自动回落到「快速添加」页设置的默认分类，不会阻塞收藏；
 - 在「快速添加」页可以用 **使用 AI 自动归类** 开关关闭该行为；
 - 如果默认分类是私密分类且未开启 `ai.send_private_links`，则跳过 AI，避免把内网地址发出去。
@@ -408,7 +432,7 @@ ai:
 | `/api/auth` | 登录、当前用户、改密、资料 |
 | `/api/public` | 前台数据、访问记录、点击统计 |
 | `/api/admin/categories` | 分类管理 |
-| `/api/admin/links` | 链接管理与元数据识别 |
+| `/api/admin/links` | 链接管理与元数据识别（`/fetch-meta`、`/reorder`） |
 | `/api/admin/users` | 用户管理 |
 | `/api/admin/settings` | 站点设置 |
 | `/api/admin/stats` | 概览统计 |
@@ -447,7 +471,7 @@ iNav/
 │   ├── public/               # favicon.ico / apple-touch-icon 等
 │   ├── src/
 │   │   ├── views/            # 首页、登录、后台页面
-│   │   ├── components/       # 搜索、时钟、天气、卡片、侧边栏、AI 归类弹窗
+│   │   ├── components/       # 搜索、时钟、天气、卡片、侧边栏、链接编辑抽屉、AI 归类弹窗
 │   │   ├── composables/      # 视口宽度等复用逻辑
 │   │   ├── api/              # axios 封装
 │   │   ├── stores/           # Pinia 登录状态
@@ -517,7 +541,7 @@ server {
 
 **Q：部分网站图标不显示？**
 
-图标优先使用站点 `favicon.ico`，再尝试 `favicon.png.pub` / Google / DuckDuckGo 图标服务；内网地址或无图标站点会显示首字母渐变图标。也可在链接编辑里手动填写图标 URL。
+图标优先使用链接保存的 `icon`：可在链接编辑里手动填写，或由「识别」从页面 `<link rel="icon">`、Web App Manifest、`/apple-touch-icon.png` 等按尺寸挑选并校验有效性；没有可用图标时再尝试站点根目录 `/favicon.ico`。都失败或站点本身没有有效图标时，显示首字母渐变图标。
 
 **Q：切换 MySQL 后没有数据？**
 
@@ -540,7 +564,7 @@ server {
 - `AI 服务返回 4xx`：检查 `base_url` 与 `model` 是否匹配该平台（多数平台用 `/v1` 结尾，火山方舟等以自己的控制台地址为准）；
 - 超时：把 `ai.timeout` 调大，或减少 `ai.batch_size`。
 
-快速添加有 8 秒硬超时，超时会自动回落到默认分类，不影响收藏。
+快速添加的分类推荐与标题精简都有 8 秒硬超时，识别链接时的标题精简为 12 秒；超时会自动回落（默认分类 / 原标题），不影响收藏。
 
 ---
 
