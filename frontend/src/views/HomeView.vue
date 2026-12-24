@@ -97,7 +97,11 @@
             v-for="category in displayCategories"
             :key="category.id"
             :category="category"
+            :editable="isAdmin"
+            :sortable="isAdmin && !query.trim()"
             @open="openLink"
+            @edit="openLinkMenu"
+            @reorder="reorderLinks"
             @back-top="backTop"
           />
 
@@ -148,19 +152,43 @@
       >
         <i class="fa-solid fa-arrow-up" />
       </button>
+
+      <div
+        v-if="linkMenu.visible"
+        class="link-menu"
+        role="menu"
+        :style="{ left: `${linkMenu.x}px`, top: `${linkMenu.y}px` }"
+        @click.stop
+        @contextmenu.prevent
+      >
+        <button type="button" class="link-menu-item" role="menuitem" @click="editLinkFromMenu">
+          <i class="fa-solid fa-pen" />
+          <span>编辑</span>
+        </button>
+      </div>
+
+      <LinkFormDrawer
+        v-if="isAdmin"
+        v-model="editDrawerVisible"
+        :link="editingLink"
+        :categories="categoryOptions"
+        @saved="reloadSite"
+      />
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import SidebarNav from '@/components/SidebarNav.vue'
 import SearchPanel from '@/components/SearchPanel.vue'
 import ClockCard from '@/components/ClockCard.vue'
 import WeatherCard from '@/components/WeatherCard.vue'
 import CategorySection from '@/components/CategorySection.vue'
-import { publicApi, errorMessage } from '@/api'
+import LinkFormDrawer from '@/components/LinkFormDrawer.vue'
+import { ElMessage } from 'element-plus'
+import { publicApi, linkApi, errorMessage } from '@/api'
 
 const router = useRouter()
 const loading = ref(true)
@@ -286,8 +314,8 @@ function applyTheme() {
   if (meta && settings.value.site_description) meta.setAttribute('content', settings.value.site_description)
 }
 
-async function load() {
-  loading.value = true
+async function fetchSite(silent) {
+  if (!silent) loading.value = true
   error.value = ''
   try {
     const { data } = await publicApi.site()
@@ -298,12 +326,20 @@ async function load() {
     }
     await nextTick()
     updateActiveSection()
-    trackVisit()
+    if (!silent) trackVisit()
   } catch (err) {
-    error.value = errorMessage(err)
+    if (!silent) error.value = errorMessage(err)
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
+}
+
+function load() {
+  return fetchSite(false)
+}
+
+function reloadSite() {
+  return fetchSite(true)
 }
 
 function trackVisit() {
@@ -373,6 +409,50 @@ function openLink(link) {
   trackClick(link)
 }
 
+const linkMenu = reactive({ visible: false, x: 0, y: 0, link: null })
+const editDrawerVisible = ref(false)
+const editingLink = ref(null)
+
+function flattenCategories(list, result = []) {
+  for (const category of list || []) {
+    result.push({ id: category.id, name: category.name, parent_id: category.parent_id ?? null })
+    flattenCategories(category.children, result)
+  }
+  return result
+}
+
+const categoryOptions = computed(() => flattenCategories(categories.value))
+
+function openLinkMenu(link, event) {
+  if (!isAdmin.value) return
+  linkMenu.visible = true
+  linkMenu.x = Math.max(8, Math.min(event.clientX, window.innerWidth - 148))
+  linkMenu.y = Math.max(8, Math.min(event.clientY, window.innerHeight - 52))
+  linkMenu.link = link
+}
+
+function closeLinkMenu() {
+  linkMenu.visible = false
+  linkMenu.link = null
+}
+
+function editLinkFromMenu() {
+  const link = linkMenu.link
+  closeLinkMenu()
+  if (!link) return
+  editingLink.value = link
+  editDrawerVisible.value = true
+}
+
+async function reorderLinks({ categoryId, linkIds }) {
+  try {
+    await linkApi.reorder({ category_id: categoryId, ids: linkIds })
+    await reloadSite()
+  } catch (err) {
+    ElMessage.error(errorMessage(err, '保存顺序失败'))
+  }
+}
+
 function runSearch() {
   const keyword = query.value.trim()
   if (!keyword) {
@@ -437,6 +517,7 @@ function updateActiveSection() {
 }
 
 function onScroll() {
+  if (linkMenu.visible) closeLinkMenu()
   showBackTop.value = window.scrollY > 480
   if (scrollTicking) return
   scrollTicking = true
@@ -454,7 +535,8 @@ function onKeydown(event) {
     searchPanelRef.value?.focus()
   }
   if (event.key === 'Escape') {
-    if (mobileOpen.value) mobileOpen.value = false
+    if (linkMenu.visible) closeLinkMenu()
+    else if (mobileOpen.value) mobileOpen.value = false
     else if (query.value) query.value = ''
   }
 }
@@ -478,6 +560,8 @@ onMounted(() => {
   load()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('click', closeLinkMenu)
+  window.addEventListener('resize', closeLinkMenu)
   window.addEventListener('focus', refreshStats)
   window.addEventListener('pageshow', refreshStats)
   document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -486,6 +570,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('click', closeLinkMenu)
+  window.removeEventListener('resize', closeLinkMenu)
   window.removeEventListener('focus', refreshStats)
   window.removeEventListener('pageshow', refreshStats)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -700,6 +786,51 @@ onBeforeUnmount(() => {
   background: var(--accent);
   border-color: var(--accent);
   transform: translateY(-2px);
+}
+.link-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 132px;
+  padding: 5px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(10px);
+}
+.link-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.link-menu-item i {
+  font-size: 11px;
+  color: var(--accent);
+}
+.link-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.home.dark .link-menu {
+  background: rgba(17, 28, 46, 0.97);
+  border-color: #243044;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+}
+.home.dark .link-menu-item {
+  color: #cbd5e1;
+}
+.home.dark .link-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .boot-screen {
   min-height: 100vh;

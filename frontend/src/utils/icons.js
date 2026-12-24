@@ -4,10 +4,8 @@ export function faviconSources(link) {
   if (link.icon) sources.push(link.icon)
   try {
     const url = new URL(link.url)
-    const encoded = btoa(url.origin)
-    sources.push(`https://favicon.png.pub/v1/${encoded}`)
-    sources.push(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`)
-    sources.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(url.hostname)}.ico`)
+    const rootIcon = `${url.origin}/favicon.ico`
+    if (!sources.includes(rootIcon)) sources.push(rootIcon)
   } catch {
     /* invalid URL: nothing else to try */
   }

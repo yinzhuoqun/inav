@@ -57,6 +57,7 @@ DEFAULTS: dict[str, Any] = {
         "timeout": 60,
         "batch_size": 15,
         "send_private_links": False,
+        "shorten_titles": True,
     },
     "seed_demo": True,
 }

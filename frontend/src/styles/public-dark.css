@@ -282,15 +282,25 @@ html.public-dark ::-webkit-scrollbar-thumb:hover {
   color: #64748b;
 }
 .home.dark .site-card:hover {
-  background: var(--accent);
-  border-color: color-mix(in srgb, var(--accent), #000 8%);
+  background: var(--accent-soft-2);
+  border-color: color-mix(in srgb, var(--accent) 42%, #1e293b);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.home.dark .site-card:hover::after {
+  opacity: 0;
 }
 .home.dark .site-card:hover .card-title {
-  color: #fff;
+  color: #f8fafc;
 }
 .home.dark .site-card:hover .card-desc,
 .home.dark .site-card:hover .card-host {
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(226, 232, 240, 0.85);
+}
+.home.dark .site-card:hover .card-arrow {
+  color: var(--accent);
+}
+.home.dark .site-card:hover .favicon.has-image {
+  background: transparent !important;
 }
 .home.dark .site-card:hover .private-dot {
   color: #fff;

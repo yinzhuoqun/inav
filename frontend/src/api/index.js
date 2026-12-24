@@ -79,6 +79,7 @@ export const linkApi = {
   update: (id, payload) => api.put(`/admin/links/${id}`, payload),
   remove: (id) => api.delete(`/admin/links/${id}`),
   batch: (payload) => api.post('/admin/links/batch', payload),
+  reorder: (payload) => api.post('/admin/links/reorder', payload),
   fetchMeta: (url) => api.post('/admin/links/fetch-meta', { url }),
 }
 

@@ -1,6 +1,7 @@
 <template>
   <span
     class="favicon"
+    :class="{ 'has-image': Boolean(currentSource) }"
     :style="{
       width: `${size}px`,
       height: `${size}px`,
@@ -49,7 +50,7 @@ function nextSource() {
 }
 
 watch(
-  () => props.link?.id,
+  () => sources.value.join('\n'),
   () => {
     index.value = 0
     exhausted.value = false

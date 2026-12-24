@@ -221,6 +221,11 @@ class FetchMetaIn(BaseModel):
     url: str = Field(min_length=1, max_length=1024)
 
 
+class LinkReorderIn(BaseModel):
+    category_id: int
+    ids: list[int] = Field(min_length=1)
+
+
 class QuickAddIn(BaseModel):
     token: str = Field(min_length=8, max_length=128)
     url: str = Field(min_length=1, max_length=1024)

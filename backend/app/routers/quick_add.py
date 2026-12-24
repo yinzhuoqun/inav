@@ -18,6 +18,7 @@ from ..models import ApiToken, Category, Link, Setting, User
 from ..schemas import QuickAddIn
 from ..security import generate_api_token
 from . import ai as ai_service
+from .admin_links import fetch_page_meta
 
 logger = logging.getLogger("inav.quick_add")
 
@@ -69,6 +70,7 @@ p{margin:0;font-size:12.5px;line-height:1.7;color:#64748b}
 .meta .ai-badge{display:inline-flex;align-items:center;gap:4px;margin-top:7px;
   font-size:9.5px;font-weight:600;color:#0369a1;background:#e0f2fe;
   border-radius:99px;padding:2px 8px}
+.meta .ai-badge[hidden]{display:none}
 .actions{display:flex;justify-content:center;gap:8px;margin-top:17px}
 .actions button,.actions a{appearance:none;border:0;border-radius:10px;padding:9px 15px;
   font-family:inherit;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}
@@ -267,6 +269,15 @@ def _try_ai_category(
     return suggestion
 
 
+def _try_fetch_icon(url: str) -> str:
+    """Best-effort icon lookup for quick-added bookmarks; never raises."""
+    try:
+        _, _, icon = fetch_page_meta(url)
+        return icon
+    except Exception:  # noqa: BLE001 - icon is optional for quick add
+        return ""
+
+
 def _resolve_category(db: Session, requested_id: int | None) -> Category:
     candidates = [requested_id]
     setting = db.get(Setting, "quick_add_category_id")
@@ -347,6 +358,16 @@ def quick_add(payload: QuickAddIn, db: Session = Depends(get_db)):
             "message": "该网址已经在你的书签中，未重复添加。",
         }
 
+    if ai_service.needs_title_shorten(title):
+        short_title = ai_service.try_shorten_title(
+            title,
+            url,
+            timeout=QUICK_ADD_AI_TIMEOUT,
+        )
+        if short_title:
+            title = short_title
+    icon = _try_fetch_icon(url)
+
     category = _resolve_category(db, payload.category_id)
     ai_suggestion = _try_ai_category(db, title, url, category)
     if ai_suggestion and ai_suggestion.get("category_id"):
@@ -358,6 +379,7 @@ def quick_add(payload: QuickAddIn, db: Session = Depends(get_db)):
         category_id=category.id,
         title=title,
         url=url,
+        icon=icon,
         description=(payload.description or "").strip()[:500],
         weight=0,
         is_private=bool(category.is_private),

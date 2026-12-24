@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import require_admin
 from ..models import Category, Link, User
-from ..schemas import BatchActionIn, FetchMetaIn, LinkAdminOut, LinkIn, LinkUpdateIn
+from ..schemas import BatchActionIn, FetchMetaIn, LinkAdminOut, LinkIn, LinkReorderIn, LinkUpdateIn
+from .ai import needs_title_shorten, try_guess_site_info, try_shorten_title
 
 router = APIRouter(prefix="/api/admin/links", tags=["admin-links"])
 
@@ -168,6 +169,28 @@ def update_link(
     return _to_out(link, link.category.name if link.category else None)
 
 
+@router.post("/reorder")
+def reorder_links(
+    payload: LinkReorderIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    _category_exists(db, payload.category_id)
+    links = db.scalars(
+        select(Link).where(
+            Link.category_id == payload.category_id,
+            Link.id.in_(payload.ids),
+        )
+    ).all()
+    by_id = {link.id: link for link in links}
+    ordered = [by_id[link_id] for link_id in payload.ids if link_id in by_id]
+    total = len(ordered)
+    for index, link in enumerate(ordered):
+        link.weight = (total - index) * 10
+    db.commit()
+    return {"ok": True, "affected": total}
+
+
 @router.delete("/{link_id}")
 def delete_link(
     link_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)
@@ -226,16 +249,140 @@ _META_DESCRIPTION_PATTERNS = [
         re.I | re.S,
     ),
 ]
-_ICON_PATTERNS = [
-    re.compile(
-        r'<link[^>]+rel\s*=\s*["\'][^"\']*icon[^"\']*["\'][^>]*href\s*=\s*["\']([^"\']+)["\']',
-        re.I,
+_LINK_TAG_RE = re.compile(r"<link\b[^>]*>", re.I | re.S)
+_ATTR_RE = re.compile(r'([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*["\']([^"\']*)["\']')
+_SIZE_RE = re.compile(r"(\d+)\s*x\s*(\d+)", re.I)
+
+
+def _icon_size(sizes: str, href: str, rel: str) -> int:
+    value = (sizes or "").strip().lower()
+    if "any" in value:
+        return 512
+    matches = [max(int(w), int(h)) for w, h in _SIZE_RE.findall(value)]
+    if matches:
+        return max(matches)
+    if href.lower().split("?")[0].endswith(".svg"):
+        return 512
+    if "apple-touch-icon" in rel:
+        return 180
+    if "mask-icon" in rel:
+        return 16
+    return 32
+
+
+def _collect_html_icons(text: str, base_url: str) -> tuple[list[tuple[int, int, str]], str]:
+    candidates: list[tuple[int, int, str]] = []
+    manifest_url = ""
+    for tag in _LINK_TAG_RE.findall(text):
+        attrs = {name.lower(): value for name, value in _ATTR_RE.findall(tag)}
+        rel = attrs.get("rel", "").lower()
+        href = html.unescape(attrs.get("href", "").strip())
+        if not href:
+            continue
+        if "manifest" in rel.split():
+            if not manifest_url:
+                manifest_url = urljoin(base_url, href)
+            continue
+        if "icon" not in rel:
+            continue
+        priority = 2 if "apple-touch-icon" in rel else (0 if "mask-icon" in rel else 1)
+        size = _icon_size(attrs.get("sizes", ""), href, rel)
+        candidates.append((size, priority, urljoin(base_url, href)))
+    return candidates, manifest_url
+
+
+def _collect_manifest_icons(client: httpx.Client, manifest_url: str) -> list[tuple[int, int, str]]:
+    if not manifest_url:
+        return []
+    try:
+        response = client.get(manifest_url, timeout=httpx.Timeout(5.0, connect=4.0))
+        if response.status_code != 200:
+            return []
+        data = response.json()
+    except Exception:  # noqa: BLE001 - manifest is optional
+        return []
+    icons = data.get("icons") if isinstance(data, dict) else None
+    if not isinstance(icons, list):
+        return []
+    result: list[tuple[int, int, str]] = []
+    for item in icons:
+        if not isinstance(item, dict):
+            continue
+        src = str(item.get("src") or "").strip()
+        if not src:
+            continue
+        size = _icon_size(str(item.get("sizes") or ""), src, "icon")
+        if "svg" in str(item.get("type") or "").lower() or "svg" in src.lower():
+            size = max(size, 512)
+        result.append((size, 1, urljoin(manifest_url, src)))
+    return result
+
+
+def _is_valid_icon(client: httpx.Client, url: str) -> bool:
+    try:
+        response = client.get(url, timeout=httpx.Timeout(5.0, connect=4.0))
+    except Exception:  # noqa: BLE001 - probing is best effort
+        return False
+    if response.status_code != 200 or not response.content:
+        return False
+    content_type = response.headers.get("content-type", "").lower()
+    if not content_type.startswith("image"):
+        return False
+    if "svg" in content_type:
+        return True
+    return not response.content[:64].lstrip().startswith(b"<")
+
+
+def _pick_best_icon(client: httpx.Client, text: str, base_url: str) -> str:
+    candidates, manifest_url = _collect_html_icons(text, base_url)
+    candidates.extend(_collect_manifest_icons(client, manifest_url))
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    seen: set[str] = set()
+    for _, _, href in candidates:
+        if href in seen:
+            continue
+        seen.add(href)
+        if _is_valid_icon(client, href):
+            return href
+    for path in ("/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"):
+        target = urljoin(base_url, path)
+        if target in seen:
+            continue
+        if _is_valid_icon(client, target):
+            return target
+    return ""
+
+
+_PAGE_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
     ),
-    re.compile(
-        r'<link[^>]+href\s*=\s*["\']([^"\']+)["\'][^>]*rel\s*=\s*["\'][^"\']*icon[^"\']*["\']',
-        re.I,
-    ),
-]
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+}
+
+
+def fetch_page_meta(url: str) -> tuple[str, str, str]:
+    """Fetch a page and return ``(html_text, final_url, best_icon_url)``."""
+    with httpx.Client(
+        follow_redirects=True,
+        timeout=httpx.Timeout(10.0, connect=6.0),
+        verify=False,
+        headers=_PAGE_HEADERS,
+    ) as client:
+        response = client.get(url)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "")
+        if "html" not in content_type and "text" not in content_type:
+            raise HTTPException(status_code=400, detail="目标不是网页，请手动填写信息")
+        text = response.text[:600_000]
+        final_url = str(response.url)
+        try:
+            icon = _pick_best_icon(client, text, final_url)
+        except Exception:  # noqa: BLE001 - icon lookup must not break metadata
+            icon = ""
+    return text, final_url, icon
 
 
 @router.post("/fetch-meta")
@@ -245,28 +392,8 @@ def fetch_meta(payload: FetchMetaIn, _: User = Depends(require_admin)):
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise HTTPException(status_code=400, detail="请输入有效的 http(s) 链接")
 
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-        ),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-    }
     try:
-        with httpx.Client(
-            follow_redirects=True,
-            timeout=httpx.Timeout(10.0, connect=6.0),
-            verify=False,
-            headers=headers,
-        ) as client:
-            response = client.get(url)
-            response.raise_for_status()
-            content_type = response.headers.get("content-type", "")
-            if "html" not in content_type and "text" not in content_type:
-                raise HTTPException(status_code=400, detail="目标不是网页，请手动填写信息")
-            text = response.text[:600_000]
-            final_url = str(response.url)
+        text, final_url, icon = fetch_page_meta(url)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -285,17 +412,19 @@ def fetch_meta(payload: FetchMetaIn, _: User = Depends(require_admin)):
             description = html.unescape(match.group(1)).strip()
             break
 
-    icon = ""
-    for pattern in _ICON_PATTERNS:
-        match = pattern.search(text)
-        if match:
-            icon = urljoin(final_url, html.unescape(match.group(1).strip()))
-            break
-
+    if not title:
+        guessed = try_guess_site_info(url)
+        if guessed:
+            title = guessed["title"]
+            if not description and guessed["description"]:
+                description = guessed["description"]
+    else:
+        if needs_title_shorten(title):
+            short_title = try_shorten_title(title, url, description)
+            if short_title:
+                title = short_title
     if not title:
         title = parsed.netloc
-    if not icon:
-        icon = urljoin(final_url, "/favicon.ico")
 
     return {
         "title": title,

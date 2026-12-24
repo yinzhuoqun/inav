@@ -19,10 +19,18 @@
 
     <div v-if="category.links?.length" class="card-grid">
       <SiteCard
-        v-for="link in category.links"
+        v-for="(link, index) in category.links"
         :key="link.id"
         :link="link"
+        :editable="editable"
+        :draggable="sortable"
+        :class="dragClass(category.id, index)"
         @open="$emit('open', $event)"
+        @edit="forwardEdit"
+        @dragstart="onDragStart(category, index, $event)"
+        @dragover="onDragOver(category, index, $event)"
+        @drop="onDrop(category, index, $event)"
+        @dragend="resetDrag"
       />
     </div>
 
@@ -40,10 +48,18 @@
       </div>
       <div v-if="child.links?.length" class="card-grid">
         <SiteCard
-          v-for="link in child.links"
+          v-for="(link, index) in child.links"
           :key="link.id"
           :link="link"
+          :editable="editable"
+          :draggable="sortable"
+          :class="dragClass(child.id, index)"
           @open="$emit('open', $event)"
+          @edit="forwardEdit"
+          @dragstart="onDragStart(child, index, $event)"
+          @dragover="onDragOver(child, index, $event)"
+          @drop="onDrop(child, index, $event)"
+          @dragend="resetDrag"
         />
       </div>
       <p v-else class="sub-empty">这个子分类还没有书签</p>
@@ -57,15 +73,66 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import CategoryIcon from './CategoryIcon.vue'
 import SiteCard from './SiteCard.vue'
 
 const props = defineProps({
   category: { type: Object, required: true },
+  editable: { type: Boolean, default: false },
+  sortable: { type: Boolean, default: false },
 })
 
-defineEmits(['open', 'backTop'])
+const emit = defineEmits(['open', 'backTop', 'edit', 'reorder'])
+
+function forwardEdit(link, event) {
+  emit('edit', link, event)
+}
+
+const drag = reactive({ categoryId: null, index: -1, overIndex: -1 })
+
+function dragClass(categoryId, index) {
+  if (drag.categoryId !== categoryId) return ''
+  return {
+    dragging: drag.index === index,
+    'drag-over': drag.index !== index && drag.overIndex === index,
+  }
+}
+
+function onDragStart(category, index, event) {
+  if (!props.sortable) return
+  drag.categoryId = category.id
+  drag.index = index
+  drag.overIndex = index
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', String(category.links[index]?.id ?? ''))
+}
+
+function onDragOver(category, index, event) {
+  if (!props.sortable || drag.categoryId !== category.id) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'move'
+  drag.overIndex = index
+}
+
+function onDrop(category, index, event) {
+  if (!props.sortable || drag.categoryId !== category.id || drag.index < 0) return
+  event.preventDefault()
+  const from = drag.index
+  const to = index
+  resetDrag()
+  if (from === to) return
+  const ids = category.links.map((link) => link.id)
+  const [moved] = ids.splice(from, 1)
+  ids.splice(to, 0, moved)
+  emit('reorder', { categoryId: category.id, linkIds: ids })
+}
+
+function resetDrag() {
+  drag.categoryId = null
+  drag.index = -1
+  drag.overIndex = -1
+}
 
 const visibleChildren = computed(() =>
   (props.category.children || []).filter(
@@ -157,6 +224,16 @@ h2 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 10px;
+}
+.card-grid :deep(.site-card[draggable='true']) {
+  cursor: grab;
+}
+.card-grid :deep(.site-card.dragging) {
+  opacity: 0.45;
+}
+.card-grid :deep(.site-card.drag-over) {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 .sub-block {
   margin-top: 14px;
